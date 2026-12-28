@@ -1,0 +1,82 @@
+{
+  "name": "dsh-desktop-mobile-remote",
+  "version": "0.1.4",
+  "description": "DeepSeek Harness Desktop plugin that brings the official remote connection to the desktop window, with QR and pairing login plus a stable HTTPS mobile entry.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "dsh-desktop",
+    "deepseek",
+    "remote-connection",
+    "remote-access",
+    "mobile",
+    "phone",
+    "qr-code",
+    "pairing",
+    "https",
+    "tls",
+    "手机远程",
+    "远程访问"
+  ],
+  "homepage": "https://github.com/sidleo/dsh-desktop-mobile-remote#readme",
+  "bugs": {
+    "url": "https://github.com/sidleo/dsh-desktop-mobile-remote/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sidleo/dsh-desktop-mobile-remote.git"
+  },
+  "author": "sidleo",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "client",
+    "client.js",
+    "cordis.patch.yml",
+    "vendor",
+    "locale",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "icon.svg",
+    "README.md",
+    "README.zh-CN.md",
+    "deploy/README.md",
+    "deploy/README.zh-CN.md",
+    "deploy/cordis.example.yml"
+  ],
+  "engines": {
+    "dsh": ">=0.4.0-alpha.1",
+    "node": ">=24.22.3"
+  },
+  "scripts": {
+    "build:client": "node scripts/build-client.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node scripts/check-package.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-remote-connection"
+      ]
+    }
+  }
+}

@@ -1,0 +1,43 @@
+# Reference deployment values for DSH Desktop and dsh-desktop-mobile-remote.
+#
+# Prefer Settings -> Remote connection -> Deployment and fixed entry in DSH
+# Desktop: it validates values and updates only the fields it owns. If you edit
+# this profile directly, merge these keys into rows already present in
+# ~/.dsh/profiles/desktop/cordis.patch.yml. A matching row replaces its whole
+# `config` object, so keep your existing web-runtime/connection fields, back up
+# the profile first, and replace every example value below.
+#
+# This file is user-owned configuration: upgrading DSH Desktop or the plugin
+# does not rewrite it. The same public URL must appear in both web-runtime and
+# desktop-mobile-remote.
+
+- id: web-runtime
+  config:
+    publicUrl: https://phone.example.com/
+    # These mirror stock default values; preserve your own existing keys.
+    surfaceContext: true
+    openBrowser: !!js ctx.webStartup.openBrowser
+    printUrl: true
+
+- id: connection
+  config:
+    # Bare host, or host:port when not using the HTTPS default port 443.
+    # Do not write :443 for an HTTPS root URL.
+    trustedHosts: [phone.example.com]
+
+- id: remote-connection
+  config:
+    # Stable, non-secret credential/revocation namespace name.
+    logoutRealm: dsh-desktop-mobile
+    cookieMaxAgeDays: 30
+
+- id: desktop-mobile-remote
+  config:
+    # Fixed local endpoint that the external raw-TCP tunnel/port forward targets.
+    listenHost: 127.0.0.1
+    listenPort: 3091
+    # Must equal web-runtime.publicUrl above.
+    publicUrl: https://phone.example.com/
+    # Absolute paths; certificate must cover the public hostname and include the full chain.
+    certFile: /etc/dsh/phone.example.com/fullchain.pem
+    keyFile: /etc/dsh/phone.example.com/privkey.pem

@@ -1,0 +1,13 @@
+node_modules/
+.llm-wiki/
+
+# Local deployment records, certificates, and internal review artifacts
+deploy/current.md
+deploy/phone-trust/
+docs/ui-review-*/
+
+# Build and OS noise
+*.tgz
+*.log
+.DS_Store
+coverage/

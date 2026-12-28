@@ -1,0 +1,6 @@
+# Host half: fixed HTTPS ingress, readiness, and a small status RPC.
+# The official remote connection configuration is installed once in the profile's
+# deployment layer (see deploy/README.md), never by runtime code.
+- insert:
+    - id: desktop-mobile-remote
+      name: 'dsh-desktop-mobile-remote'
