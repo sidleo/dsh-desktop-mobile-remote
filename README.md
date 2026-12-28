@@ -50,9 +50,14 @@ The fixed entry lives for the plugin's whole lifetime, so saving remote-connecti
 | Sign-in | Official remote connection (token, QR, pairing) | Official remote connection | Its own access flow |
 | Remote connection panel in Desktop | Yes | No — open the web UI | Own mobile UI |
 | Stable HTTPS entry | Fixed local HTTPS entry; bring domain, TLS certificate, and raw TCP tunnel | You configure and expose `dsh web` yourself | Built-in LAN/public tunnel options |
-| Best for | Users who specifically want DSH's official remote connection with the running Desktop host | Browser-first official remote workflow | One-package setup with built-in tunnels |
+| Long-term fixed access | Strong fit when you have, or will maintain, a domain, TLS certificate, and reliable raw-TCP tunnel for one running Desktop host | Works when you maintain a stable exposure for a separate Web host | Convenience-first; check its docs and your hosting environment for long-term behavior |
+| Best for | Long-term fixed access to the same running Desktop host with official login and device management | Browser-first official remote workflow | Minimal setup with built-in tunnel options |
 
-`dsh-pocket` is a separate third-party project and its behavior may change; check its documentation for current capabilities. If you want built-in tunnels with minimal setup, it may fit you better. Choose this plugin when you need DSH's official remote-login stack, device management, and the same running desktop host.
+Choose this plugin for **long-term, fixed-address access** to a specific running Desktop host when you already have, or are willing to maintain, a stable domain, TLS certificate, and raw-TCP tunnel. With those pieces in place, Desktop restarts and internal-port changes do not change the address, and a saved browser session survived a host restart and internal-port change in the included verification (DSH `0.4.0-rc.1`). Login, device management, and revocation stay on DSH's official stack.
+
+That is not “set and forget”: long-term availability depends on your DNS, certificate renewal, tunnel health, and keeping the Desktop host running. After renewing TLS, restart DSH Desktop or reload the entry; incompatible DSH upgrades may require a plugin update. There is no high availability or failover.
+
+If you want one package with built-in tunnel options and minimal setup, [dsh-pocket](https://github.com/shaobeichen/dsh-pocket) may fit better — check its documentation for current capabilities and long-term behavior. Official `dsh web` is the better match if you want browser-first official access to a separate Web host rather than the running Desktop host. `dsh-pocket` is an independent third-party project; this plugin does not share its port, password, or sessions.
 
 ## Requirements
 
