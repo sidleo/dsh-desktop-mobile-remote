@@ -61,7 +61,7 @@ dsh-desktop-mobile-remote
 
 ## 安装前准备
 
-- **DSH Desktop** `>=0.4.0-alpha.1`。当前验证在 `0.4.0-rc.1` 上完成；早期开发验证覆盖过 `0.4.0-alpha.1` 和 `0.4.0-alpha.2`。Windows、Linux 以及真实手机登录尚未验证。
+- **DSH Desktop** `>=0.4.0-alpha.1`。当前验证在 `0.4.0-rc.1` 上完成（macOS，以及 Windows 上使用已安装 Desktop CLI/运行时的隔离 profile）；早期开发验证覆盖过 `0.4.0-alpha.1` 和 `0.4.0-alpha.2`。Linux 以及真实手机登录尚未验证。
 - **一个固定的 HTTPS 根地址**，如 `https://phone.example.com/` 或 `https://phone.example.com:8443/`。不支持路径前缀、查询参数和通配主机。
 - **覆盖该域名的 TLS 证书链和私钥**。推荐使用公共 CA 签发的证书；如果使用私有/自签 CA，需要你自己让每部手机信任它，本插件不提供也不安装证书。
 - **一条原始 TCP 隧道或端口转发**，把公网请求转发到运行 DSH Desktop 机器的 `127.0.0.1:<listenPort>`。TLS 必须原样透传：不要在 HTTP 反向代理处终止 TLS，也不要改写 `Host` / `Origin`。
@@ -146,7 +146,8 @@ dsh-desktop-mobile-remote
 ## 兼容性、验证与限制
 
 - 声明支持 DSH `>=0.4.0-alpha.1`、Node `>=24.22.3`。`engines.dsh` 故意不设上限，避免仅因版本号变化被跳过；如果上游 API 真正变化，仍需更新插件。
-- 已在 DSH `0.4.0-rc.1` 的临时 `DSH_HOME` 中验证：通过固定 HTTPS 入口完成官方 Token 登录、`Secure` cookie、认证后的状态 RPC、固定入口就绪，以及宿主重启并换内部端口后会话仍有效。
+- 已在 DSH `0.4.0-rc.1` 的临时 `DSH_HOME` 中验证（macOS 与 Windows）：通过固定 HTTPS 入口完成官方 Token 登录、`Secure` cookie、认证后的状态 RPC、固定入口就绪，以及宿主重启并换内部端口后会话仍有效。
+- Windows 还验证了：在隔离 `web` profile 中 npm 安装与 `--dump-config` bundle 解析、`C:\...` 证书/私钥路径、部署与配置读写 RPC 及经官方 configEditor 写回（包括真实改端口并重载），以及注入桌面壳标记后在 Chromium 中的中英文设置页与部署表单。未在 Windows 上重启已安装的 Desktop 窗口加载插件；未测试公网隧道或真实手机登录。
 - 自动化测试覆盖 URL / 受信任 Host / TLS 校验、`Set-Cookie` 处理、流式响应和 WebSocket 代理、内部端口切换、官方配置读取/修改/合并/校验、部署行写入、生命周期门控、八种语言词条和打包边界。
 - 在 Git 仓库检出中可复现的检查（npm 包中不含开发脚本）：
 
@@ -157,7 +158,7 @@ dsh-desktop-mobile-remote
   node scripts/verify-official.mjs
   ```
 
-  `verify-official.mjs` 需要已安装的 DSH Desktop CLI；非 macOS 或自定义安装路径请设置 `DSH_DESKTOP_CLI`。它使用临时 `DSH_HOME`，不会读取或修改真实 profile。
+  `verify-official.mjs` 需要已安装的 DSH Desktop CLI、`PATH` 中的 `openssl` 以及目录软链接支持（macOS/Linux/WSL）；自定义安装路径请设置 `DSH_DESKTOP_CLI`。它使用临时 `DSH_HOME`，不会读取或修改真实 profile。
 - 插件不负责：带路径前缀的 URL、查询参数、通配主机、证书申请/续期、DNS、隧道、端口转发、路由器规则和高可用。也不会复用 `dsh-pocket` 的端口、密码或登录态。
 - 固定入口只在启动时读取 TLS 文件，不会监视文件变化；续期后请按上文重启或重载。状态检查不会持续重新检查证书过期、手机端是否信任证书链，也无法预知未来所有 DSH API 变化。
 

@@ -14,7 +14,7 @@ This plugin brings DSH's official remote connection into the DeepSeek Harness De
 1. A fixed HTTPS site root, for example `https://phone.example.com/`, with DNS pointing to a tunnel or port forward. Path prefixes, query parameters, and wildcard hosts are not supported.
 2. A TLS certificate chain and matching private key covering that hostname. A public CA is recommended. For a private/self-signed CA, you must make each phone trust it yourself; this plugin supplies no CA and does not install certificates.
 3. A raw-TCP tunnel or port forward to the configured local entry, which listens on `127.0.0.1` by default. TLS must pass through untouched: do not terminate TLS at an HTTP reverse proxy and do not rewrite `Host` or `Origin`.
-4. DSH Desktop `>=0.4.0-alpha.1`. Current checks target `0.4.0-rc.1`; earlier checks also ran on `0.4.0-alpha.1` and `0.4.0-alpha.2`. Windows, Linux, and physical-phone login have not been verified.
+4. DSH Desktop `>=0.4.0-alpha.1`. Current checks target `0.4.0-rc.1` on macOS and on Windows (isolated Web profile using the installed Desktop CLI/runtime); earlier checks also ran on `0.4.0-alpha.1` and `0.4.0-alpha.2`. Linux, physical-phone login, and the installed Windows Desktop window with the plugin have not been verified.
 
 The plugin does not create tunnels, request or renew certificates, change DNS, or open firewall ports. The fixed entry is validated when it starts; after installing or configuring it, all five **Fixed entry** checks should read **Ready**.
 

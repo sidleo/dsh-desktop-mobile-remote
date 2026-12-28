@@ -61,7 +61,7 @@ If you want one package with built-in tunnel options and minimal setup, [dsh-poc
 
 ## Requirements
 
-- **DSH Desktop** `>=0.4.0-alpha.1`. The current checks were run on `0.4.0-rc.1`; earlier development checks ran on `0.4.0-alpha.1` and `0.4.0-alpha.2`. Windows, Linux, and physical-phone login have not been verified.
+- **DSH Desktop** `>=0.4.0-alpha.1`. Current checks were run on `0.4.0-rc.1` (macOS, and Windows with an isolated profile using the installed Desktop CLI/runtime); earlier development checks ran on `0.4.0-alpha.1` and `0.4.0-alpha.2`. Linux and physical-phone login have not been verified.
 - **A fixed HTTPS root URL** such as `https://phone.example.com/` or `https://phone.example.com:8443/`. Path prefixes, query strings, and wildcard hosts are not supported.
 - **A TLS certificate chain and matching private key** covering that hostname. A certificate from a public CA is recommended. With a private/self-signed CA, every phone must trust it yourself; this plugin provides and installs no certificates.
 - **A raw-TCP tunnel or port forward** from the internet to `127.0.0.1:<listenPort>` on the machine running DSH Desktop. TLS must pass through untouched: do not terminate TLS at an HTTP reverse proxy or rewrite `Host` / `Origin`.
@@ -146,7 +146,8 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 ## Compatibility, verification, and limits
 
 - Declared support: DSH `>=0.4.0-alpha.1`, Node `>=24.22.3`. The `engines.dsh` range intentionally has no upper bound so a version-number change alone does not disable the plugin; upstream API changes may still require a plugin update.
-- Verified on DSH `0.4.0-rc.1` with a temporary `DSH_HOME`: official token login through the fixed HTTPS ingress, `Secure` cookies, authenticated status RPC, fixed entry ready, and session survival across a host restart and internal port change.
+- Verified on macOS and Windows with DSH `0.4.0-rc.1` and a temporary `DSH_HOME`: official token login through the fixed HTTPS ingress, `Secure` cookies, authenticated status RPC, fixed entry ready, and session survival across a host restart and internal port change.
+- Windows also verified: npm install into an isolated `web` profile, `--dump-config` bundle resolution, `C:\...` certificate/key paths, deployment/config RPCs and config-editor writes (including a real port change and reload), and the Chinese/English settings and deployment UI in Chromium with the desktop-shell marker injected. The installed Windows Desktop window itself was not restarted with the plugin; no public tunnel or physical-phone login was tested.
 - The automated suite covers URL/trusted-host/TLS validation, `Set-Cookie` handling, streaming and WebSocket proxying, internal-port changes, config read/update/merge/validation, deployment rows, lifecycle gating, eight-language dictionaries, and packaging boundaries.
 - Reproducible checks from a repository checkout (not from the npm package):
 
@@ -157,7 +158,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
   node scripts/verify-official.mjs
   ```
 
-  `verify-official.mjs` needs an installed DSH Desktop CLI. On non-macOS hosts or custom installs, set `DSH_DESKTOP_CLI` to the CLI path. It creates a temporary `DSH_HOME` and does not read or change your real profile.
+  `verify-official.mjs` needs an installed DSH Desktop CLI, `openssl` on `PATH`, and directory symlink support (macOS/Linux/WSL). On custom installs set `DSH_DESKTOP_CLI` to the CLI path. It creates a temporary `DSH_HOME` and does not read or change your real profile.
 - Not supported or not managed by this plugin: path-prefixed URLs, query strings, wildcard hosts, certificate issuance or renewal, DNS, tunnels, port forwarding, router rules, and high-availability. It does not reuse `dsh-pocket`'s port, password, or sessions.
 - The fixed entry reads TLS files at startup and does not watch them; renew and reload as described above. Its status checks do not independently re-check certificate expiry over time, chain trust on the phone, or every future DSH API change.
 
