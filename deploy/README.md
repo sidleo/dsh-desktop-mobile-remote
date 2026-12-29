@@ -43,10 +43,22 @@ In DSH Desktop open **Settings → Remote connection → Deployment and fixed en
 | Listen port | The local fixed port, e.g. `3091` (must match your tunnel target) |
 | TLS certificate file | Absolute path to the full certificate chain |
 | TLS private key file | Absolute path to the matching private key |
+| Allow LAN HTTP access | Optional; when enabled, serves plain HTTP on detected private IPv4 addresses using the same port |
 
 Saving validates the URL, trusted hosts, port availability, and certificate before writing. It updates rows in this order: `connection` (`trustedHosts`) → `web-runtime` (`publicUrl`) → `desktop-mobile-remote` (public URL, port, certificate, key). Each row is written atomically by the official config editor; the client waits for reconnection and verifies the saved value before continuing. `config` overrides preserve fields the form does not show. A failed later row does not automatically roll back earlier successful rows, so reopen the form to verify values if a save is interrupted.
 
 `listenHost` is not editable in the form. It defaults to `127.0.0.1` and rejects wildcard addresses. Changing it to another concrete IP is only possible in the profile and is not recommended unless you have a specific network setup.
+
+### LAN HTTP (optional)
+
+Turn on **Allow LAN HTTP access** (`lanAccess`) in the deployment form and save:
+
+- The plugin detects this computer's private IPv4 addresses (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) and listens with plain HTTP on each address using `listenPort`. It never binds `0.0.0.0` and needs no TLS certificate or CA install on the phone.
+- The form adds each current LAN authority (`IP:listenPort`) to **Trusted hosts** automatically and shows the LAN addresses, for example `http://192.168.1.50:3091/`. A phone on the same LAN opens that address and signs in with **pairing request → desktop approval**; QR codes and one-time login links still point only to the public address.
+- Optional profile-only fields: `lanPort` (LAN HTTP port, defaults to `listenPort`) and `lanHosts` (a list of concrete private IPv4 addresses; auto-detected when omitted). Neither is editable in the form.
+- Turning the switch off stops the LAN listeners but does not remove entries already written to `trustedHosts`. After a network change, sleep/wake, or IP change, reopen and save the deployment form to sync the new LAN addresses.
+- LAN HTTP is plaintext: pairing codes and session cookies travel unencrypted on the local network. Enable it only on a trusted LAN and never expose it to the public internet.
+- For LAN-only use, leave **Public URL**, **Trusted hosts**, **TLS certificate file**, and **TLS private key file** empty while **Allow LAN HTTP access** is checked; an empty **Listen port** defaults to `3091`. Saving removes the `web-runtime.publicUrl` override and starts no HTTPS entry.
 
 ### Alternative: edit the profile
 
@@ -92,7 +104,8 @@ The plugin's settings forms write profile configuration, so simply disabling the
 
 ## Known limitations
 
-- The source IP shown for a pairing request is a loopback address because the request reaches the official listener through the local proxy. Verify the pairing code and request timing instead.
+- The source IP shown for a pairing request is a loopback address because the request reaches the official listener through the local proxy (for both the HTTPS and LAN HTTP entries). Verify the pairing code and request timing instead.
+- The LAN HTTP entry is unencrypted and only for trusted LANs; re-save deployment settings after a network switch or IP change.
 - The advanced and deployment forms are shown only in the Desktop window, but a paired phone is already a full owner of the host.
 - Error details shown to authenticated owners can include local paths or underlying exception messages.
 - The link may contain a one-time credential and expires when the host restarts. Do not save or share it.

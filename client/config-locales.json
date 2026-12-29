@@ -100,7 +100,13 @@
     "deploy.error.partial": "Some settings may already be active, but a later step failed: {detail}. Reopen the configuration to review the current values.",
     "deploy.row.connection": "trusted hosts",
     "deploy.row.webRuntime": "public address",
-    "deploy.row.plugin": "local fixed ingress"
+    "deploy.row.plugin": "local fixed ingress",
+    "deploy.group.lan": "LAN access",
+    "deploy.field.lanAccess.label": "Allow LAN HTTP access",
+    "deploy.field.lanAccess.help": "Starts a plain HTTP entry on this computer's private LAN IPv4 addresses (default port 3091, or the same as the fixed entry). No certificate is needed. To use LAN only, clear the public URL, trusted hosts, and certificate/key fields and save. Use only on a trusted LAN; the phone signs in with a pairing request.",
+    "deploy.warning.lan": "LAN HTTP is unencrypted: pairing codes and the session cookie travel in plaintext on the local network. Enable it only on networks you trust.",
+    "deploy.lan.addresses": "LAN addresses: {urls}",
+    "deploy.error.lanNoAddress": "No private IPv4 LAN address was detected on this computer; LAN HTTP cannot be enabled."
   },
   "zh": {
     "config.sectionTitle": "高级设置",
@@ -203,7 +209,13 @@
     "deploy.error.partial": "部分设置可能已经生效，但后续步骤失败：{detail}。请重新打开配置核对当前值。",
     "deploy.row.connection": "受信任的 Host",
     "deploy.row.webRuntime": "对外访问地址",
-    "deploy.row.plugin": "本机固定入口"
+    "deploy.row.plugin": "本机固定入口",
+    "deploy.group.lan": "局域网访问",
+    "deploy.field.lanAccess.label": "允许局域网 HTTP 访问",
+    "deploy.field.lanAccess.help": "在本机的私有局域网 IPv4 地址上启动 HTTP 入口（默认端口 3091，或与固定入口相同），无需证书。只使用局域网时，可清空对外访问地址、受信任的 Host 和 TLS 证书/私钥后再保存。只适合可信局域网；手机打开后用配对申请登录。",
+    "deploy.warning.lan": "局域网 HTTP 不加密：配对码和登录会话会在局域网内明文传输，请只在可信网络中开启。",
+    "deploy.lan.addresses": "局域网地址：{urls}",
+    "deploy.error.lanNoAddress": "未检测到本机的私有 IPv4 局域网地址，无法开启局域网 HTTP。"
   },
   "ja": {
     "config.sectionTitle": "詳細設定",
@@ -306,7 +318,13 @@
     "deploy.error.partial": "一部の設定が反映済みの可能性がありますが、後続の手順が失敗しました：{detail}。設定を開き直して現在の値を確認してください。",
     "deploy.row.connection": "信頼するホスト",
     "deploy.row.webRuntime": "公開アドレス",
-    "deploy.row.plugin": "ローカル固定入口"
+    "deploy.row.plugin": "ローカル固定入口",
+    "deploy.group.lan": "LAN アクセス",
+    "deploy.field.lanAccess.label": "LAN HTTP アクセスを許可",
+    "deploy.field.lanAccess.help": "この PC のプライベート LAN IPv4 アドレスで平文 HTTP エントリを開始します（既定のポートは 3091、または固定エントリと同じ）。証明書は不要です。LAN のみで使用する場合は、公開 URL・信頼する Host・証明書/秘密鍵の欄を空にして保存してください。信頼できる LAN でのみ使用し、スマートフォンからはペアリング申請でログインします。",
+    "deploy.warning.lan": "LAN HTTP は暗号化されません。ペアリングコードとセッション Cookie が LAN 上を平文で流れます。信頼できるネットワークでのみ有効にしてください。",
+    "deploy.lan.addresses": "LAN アドレス：{urls}",
+    "deploy.error.lanNoAddress": "この PC のプライベート IPv4 LAN アドレスが見つからないため、LAN HTTP を有効にできません。"
   },
   "es": {
     "config.sectionTitle": "Configuración avanzada",
@@ -409,7 +427,13 @@
     "deploy.error.partial": "Es posible que algunos ajustes ya estén activos, pero falló un paso posterior: {detail}. Vuelve a abrir la configuración para revisar los valores actuales.",
     "deploy.row.connection": "hosts de confianza",
     "deploy.row.webRuntime": "dirección pública",
-    "deploy.row.plugin": "entrada fija local"
+    "deploy.row.plugin": "entrada fija local",
+    "deploy.group.lan": "Acceso a la LAN",
+    "deploy.field.lanAccess.label": "Permitir acceso HTTP por LAN",
+    "deploy.field.lanAccess.help": "Inicia una entrada HTTP sin cifrar en las direcciones IPv4 privadas de la LAN de este equipo (puerto predeterminado 3091 o el mismo que la entrada fija). No requiere certificado. Para usar solo la LAN, borra la URL pública, los hosts de confianza y los campos de certificado/clave y guarda. Úsalo solo en una LAN de confianza; el teléfono inicia sesión mediante solicitud de emparejamiento.",
+    "deploy.warning.lan": "La LAN HTTP no está cifrada: los códigos de emparejamiento y la cookie de sesión viajan en claro por la red local. Actívalo solo en redes de confianza.",
+    "deploy.lan.addresses": "Direcciones de LAN: {urls}",
+    "deploy.error.lanNoAddress": "No se detectó ninguna dirección IPv4 privada de LAN en este equipo; no se puede activar el acceso HTTP por LAN."
   },
   "fr": {
     "config.sectionTitle": "Paramètres avancés",
@@ -512,7 +536,13 @@
     "deploy.error.partial": "Certains réglages sont peut-être déjà actifs, mais une étape ultérieure a échoué : {detail}. Rouvrez la configuration pour vérifier les valeurs actuelles.",
     "deploy.row.connection": "hôtes de confiance",
     "deploy.row.webRuntime": "adresse publique",
-    "deploy.row.plugin": "entrée fixe locale"
+    "deploy.row.plugin": "entrée fixe locale",
+    "deploy.group.lan": "Accès au réseau local",
+    "deploy.field.lanAccess.label": "Autoriser l’accès HTTP local (LAN)",
+    "deploy.field.lanAccess.help": "Démarre une entrée HTTP non chiffrée sur les adresses IPv4 privées du réseau local de cet ordinateur (port par défaut 3091, ou celui de l’entrée fixe). Aucun certificat n’est requis. Pour utiliser uniquement le LAN, effacez l’URL publique, les hôtes de confiance et les champs certificat/clé puis enregistrez. À utiliser uniquement sur un LAN de confiance ; le téléphone se connecte via une demande d’appairage.",
+    "deploy.warning.lan": "Le HTTP sur le LAN n’est pas chiffré : les codes d’appairage et le cookie de session circulent en clair sur le réseau local. Activez-le uniquement sur un réseau fiable.",
+    "deploy.lan.addresses": "Adresses LAN : {urls}",
+    "deploy.error.lanNoAddress": "Aucune adresse IPv4 privée du réseau local n’a été détectée sur cet ordinateur ; impossible d’activer le HTTP sur le LAN."
   },
   "de": {
     "config.sectionTitle": "Erweiterte Einstellungen",
@@ -615,7 +645,13 @@
     "deploy.error.partial": "Einige Einstellungen sind möglicherweise bereits aktiv, aber ein späterer Schritt ist fehlgeschlagen: {detail}. Öffnen Sie die Konfiguration erneut, um die aktuellen Werte zu prüfen.",
     "deploy.row.connection": "vertrauenswürdige Hosts",
     "deploy.row.webRuntime": "öffentliche Adresse",
-    "deploy.row.plugin": "lokaler fester Eingang"
+    "deploy.row.plugin": "lokaler fester Eingang",
+    "deploy.group.lan": "LAN-Zugriff",
+    "deploy.field.lanAccess.label": "LAN-HTTP-Zugriff erlauben",
+    "deploy.field.lanAccess.help": "Startet einen unverschlüsselten HTTP-Einstieg auf den privaten IPv4-Adressen dieses Computers (Standardport 3091 oder wie beim festen Einstieg). Kein Zertifikat erforderlich. Für reine LAN-Nutzung öffentliche URL, vertrauenswürdige Hosts sowie Zertifikat-/Schlüsselfelder leeren und speichern. Nur in einem vertrauenswürdigen LAN verwenden; das Telefon meldet sich per Kopplungsanfrage an.",
+    "deploy.warning.lan": "LAN-HTTP ist unverschlüsselt: Kopplungscodes und das Sitzungs-Cookie werden im lokalen Netz im Klartext übertragen. Nur in vertrauenswürdigen Netzen aktivieren.",
+    "deploy.lan.addresses": "LAN-Adressen: {urls}",
+    "deploy.error.lanNoAddress": "Auf diesem Computer wurde keine private IPv4-LAN-Adresse erkannt; LAN-HTTP kann nicht aktiviert werden."
   },
   "ru": {
     "config.sectionTitle": "Расширенные настройки",
@@ -718,7 +754,13 @@
     "deploy.error.partial": "Некоторые настройки могли уже примениться, но следующий шаг завершился ошибкой: {detail}. Откройте конфигурацию снова и проверьте текущие значения.",
     "deploy.row.connection": "доверенные хосты",
     "deploy.row.webRuntime": "публичный адрес",
-    "deploy.row.plugin": "локальный фиксированный вход"
+    "deploy.row.plugin": "локальный фиксированный вход",
+    "deploy.group.lan": "Доступ из локальной сети",
+    "deploy.field.lanAccess.label": "Разрешить HTTP-доступ по локальной сети",
+    "deploy.field.lanAccess.help": "Запускает незашифрованный HTTP-вход на частных IPv4-адресах этого компьютера (порт по умолчанию 3091 или как у фиксированного входа). Сертификат не нужен. Для режима только по локальной сети очистите публичный URL, доверенные хосты и поля сертификата/ключа и сохраните. Используйте только в доверенной локальной сети; телефон входит через заявку на сопряжение.",
+    "deploy.warning.lan": "HTTP в локальной сети не шифруется: коды сопряжения и сессионная cookie передаются по сети открытым текстом. Включайте только в доверенной сети.",
+    "deploy.lan.addresses": "Адреса в локальной сети: {urls}",
+    "deploy.error.lanNoAddress": "На этом компьютере не обнаружен частный IPv4-адрес локальной сети; HTTP по локальной сети включить нельзя."
   },
   "pt": {
     "config.sectionTitle": "Configurações avançadas",
@@ -821,6 +863,12 @@
     "deploy.error.partial": "Algumas configurações podem já estar ativas, mas uma etapa posterior falhou: {detail}. Reabra a configuração para revisar os valores atuais.",
     "deploy.row.connection": "hosts confiáveis",
     "deploy.row.webRuntime": "endereço público",
-    "deploy.row.plugin": "entrada fixa local"
+    "deploy.row.plugin": "entrada fixa local",
+    "deploy.group.lan": "Acesso à LAN",
+    "deploy.field.lanAccess.label": "Permitir acesso HTTP pela LAN",
+    "deploy.field.lanAccess.help": "Inicia uma entrada HTTP sem criptografia nos endereços IPv4 privados deste computador (porta padrão 3091 ou a mesma da entrada fixa). Não exige certificado. Para usar apenas a LAN, limpe a URL pública, os hosts confiáveis e os campos de certificado/chave e salve. Use apenas numa LAN confiável; o celular entra com solicitação de pareamento.",
+    "deploy.warning.lan": "O HTTP na LAN não é criptografado: códigos de pareamento e o cookie de sessão trafegam em texto puro na rede local. Ative apenas em redes confiáveis.",
+    "deploy.lan.addresses": "Endereços na LAN: {urls}",
+    "deploy.error.lanNoAddress": "Nenhum endereço IPv4 privado da LAN foi detectado neste computador; não é possível ativar o HTTP na LAN."
   }
 }

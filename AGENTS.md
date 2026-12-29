@@ -4,8 +4,9 @@
 
 ## 修改边界
 
-- Host 入口 [`index.js`](index.js) 与 [`lib/`](lib) 只负责固定 HTTPS 入口、状态 RPC，以及通过官方 `configEditor` 读写配置。登录、Token、二维码、配对、设备管理与会话必须复用 DSH 官方 `remoteConnection` / `deviceHub`，不要新增独立密码、会话 cookie 或第二个 `dsh web`。
-- 固定入口必须归插件的 `apply` 生命周期管理，不能挂进 `remoteConnection` 的注入作用域，否则保存远程连接配置会断开入口。
+- Host 入口 [`index.js`](index.js) 与 [`lib/`](lib) 负责固定 HTTPS 入口、可选的局域网 HTTP 入口、状态 RPC，以及通过官方 `configEditor` 读写配置。登录、Token、二维码、配对、设备管理与会话必须复用 DSH 官方 `remoteConnection` / `deviceHub`，不要新增独立密码、会话 cookie 或第二个 `dsh web`。
+- 固定入口与局域网 HTTP 入口必须归插件的 `apply` 生命周期管理，不能挂进 `remoteConnection` 的注入作用域，否则保存远程连接配置会断开入口。
+- 局域网 HTTP 入口不需要证书，只绑定探测到的具体私有 IPv4 地址（不监听通配地址）；它复用官方鉴权，手机端通过配对申请登录，HTTP 边缘移除 `Secure` 属性。开启 `lanAccess` 且 `publicUrl`、`certFile`、`keyFile` 均为空时是仅局域网模式：不启动 HTTPS 入口，`listenPort` 缺省为 `3091`，保存时移除 `web-runtime.publicUrl` 覆盖。
 - 客户端源码是 [`client/app.js`](client/app.js)；[`client.js`](client.js) 是生成文件，修改客户端或词条后运行 `node scripts/build-client.mjs`，不要手改生成产物。
 - 八种语言的 [`client/config-locales.json`](client/config-locales.json)、[`client/extra-locales.json`](client/extra-locales.json) 与官方词条必须保持键和占位符一致；新增 Host issue code 时补齐全部八种语言。
 - `package.json` 的 `name`、[`cordis.patch.yml`](cordis.patch.yml) 的 `name`、`client.js` 内的模块 id 必须一致。`engines.dsh` 保持开放下界，不要加人为版本上限。

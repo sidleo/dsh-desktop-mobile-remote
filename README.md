@@ -19,9 +19,10 @@ DeepSeek Harness Desktop already hosts DSH's official remote-connection backend,
 - **Official login on Desktop** — QR code login, one-time login links, pairing approval, and device management inside **Settings → Remote connection**.
 - **One address that lasts** — a fixed loopback HTTPS entry forwards to the official Web service's current internal port and marks browser cookies `Secure`.
 - **Official auth only** — no plugin password, no second `dsh web`, and no custom session cookies. Your phone reaches the same running desktop host with the same sessions, workspace, and permissions.
+- **Optional LAN HTTP entry** — turn on **Allow LAN HTTP access** under **Deployment and fixed entry** and the plugin listens with plain HTTP on this computer's private LAN IPv4 addresses. No certificate or CA install is needed; a phone on the same LAN opens the shown address and signs in with a pairing request. Keep the public HTTPS setup alongside it, or clear the public URL, trusted hosts, and certificate/key fields to run LAN only.
 - **Visual configuration** — edit the 13 official remote-connection fields and the deployment settings (public URL, trusted hosts, port, certificate paths) in the desktop window, with client and Host validation.
 
-The plugin does not create tunnels or issue certificates. Once a phone completes login, it has full access to the desktop host.
+The plugin does not create tunnels or issue certificates. LAN HTTP is for trusted networks only: pairing codes and session cookies travel in plaintext on the LAN. Once a phone completes login, it has full access to the desktop host.
 
 ## How it works
 
@@ -69,6 +70,8 @@ If you want one package with built-in tunnel options and minimal setup, [dsh-poc
 
 The fixed entry binds `127.0.0.1` by default (`listenHost` is only editable in the profile). `listenHost` rejects wildcard addresses; changing it to another concrete IP is possible in the profile but not recommended.
 
+LAN HTTP is optional and off by default. When enabled, it binds only the private IPv4 addresses detected on this computer (never `0.0.0.0`), needs no TLS certificate, and defaults to the same port as the fixed entry (or `3091` when no port is set; set `lanPort` in the profile to use another port). Enabling it in the form automatically adds the current LAN addresses to `connection.trustedHosts`. For LAN-only use, leave the public URL, trusted hosts, and TLS certificate/key fields empty and save; only the LAN HTTP entry starts, with no HTTPS listener.
+
 ## Quick start
 
 1. **Back up your desktop profile.** Copy `~/.dsh/profiles/desktop/package.json` and `~/.dsh/profiles/desktop/cordis.patch.yml` (`%USERPROFILE%\.dsh\profiles\desktop\...` on Windows).
@@ -98,6 +101,8 @@ The fixed entry binds `127.0.0.1` by default (`listenHost` is only editable in t
 
 6. **Sign in from your phone.** Click **Create QR code** and scan it, or open `https://phone.example.com/` on the phone and submit a pairing request. Compare the code on both screens and approve it on the desktop. The device then appears under **Device management**. Bookmark the clean URL without credentials; one-time login links stop working when the desktop host restarts.
 
+7. **(Optional) Connect over the LAN.** Open **Settings → Remote connection → Deployment and fixed entry → Edit deployment parameters**, turn on **Allow LAN HTTP access**, and save. The form shows the LAN address, for example `http://192.168.1.50:3091/`. A phone on the same LAN opens that address and signs in with **pairing request → desktop approval**. QR codes and one-time login links still point to the public address. If you only need the LAN, clear the public URL, trusted hosts, TLS certificate, and private key fields before saving; no certificate or public tunnel is needed.
+
 ## Using it
 
 The **Remote connection** page in DSH Desktop follows the official settings layout and language set (English, 简体中文, 日本語, Español, Français, Deutsch, Русский, Português):
@@ -107,7 +112,7 @@ The **Remote connection** page in DSH Desktop follows the official settings layo
 - **Pairing requests** — approve or reject requests after comparing the code and source information.
 - **Device management** — lists signed-in devices, marks the current device, and signs out other devices after confirmation.
 - **Advanced settings → Edit remote connection parameters** — edits the 13 official `remote-connection` fields: cookie lifetime, remote sign-out, QR lifetime and polling, pairing limits and retries, `logoutRealm`, and logout close timeout. Time values are shown in days or seconds and converted to milliseconds. Cross-field validation runs on both client and Host.
-- **Deployment and fixed entry → Edit deployment parameters** — edits `publicUrl`, `trustedHosts`, `listenPort`, `certFile`, and `keyFile`, and writes `web-runtime.publicUrl`, `connection.trustedHosts`, and the plugin row. `listenHost` stays in the profile.
+- **Deployment and fixed entry → Edit deployment parameters** — edits `publicUrl`, `trustedHosts`, `listenPort`, `certFile`, `keyFile`, and the **Allow LAN HTTP access** switch (`lanAccess`), and writes `web-runtime.publicUrl`, `connection.trustedHosts`, and the plugin row; enabling LAN access adds the current LAN addresses to `trustedHosts` automatically. For LAN-only use, clearing the public URL and certificate fields removes the `web-runtime.publicUrl` override and starts only the LAN entry. `listenHost`, optional `lanHosts` (pin specific LAN IPs), and `lanPort` stay in the profile.
 
 Saving remote-connection settings reloads the official plugin: pending QR codes and pairing requests are discarded. Existing browser sessions may remain valid, but changing or clearing `logoutRealm` switches the credential/revocation namespace and can invalidate existing phone sign-ins, so it requires confirmation. Saving deployment settings applies rows in order (`connection` → `web-runtime` → plugin); if a later row fails, earlier rows are not automatically rolled back, and the dialog asks you to reopen and verify.
 
@@ -128,12 +133,16 @@ Saving remote-connection settings reloads the official plugin: pending QR codes 
 | Pairing source IP is always `127.0.0.1` | Expected when requests arrive through the local proxy: the official listener sees the proxy as its peer. Verify the pairing code and request timing instead. |
 | Phone was signed out | Sign-ins expire after 30 days by default; use **Device management** to sign out a device. Changing `logoutRealm` may also invalidate existing sign-ins. One-time login links expire on host restart. |
 | Entry worked before a renewal or DSH upgrade | TLS is read at startup; restart Desktop or re-save deployment settings after renewing. After a DSH upgrade, run the verification command below and update the plugin if upstream APIs changed. |
+| LAN address does not open | Confirm **Allow LAN HTTP access** is saved, the phone and computer are on the same LAN, you used the address shown in the status area, and the host firewall allows the port. Reopen and save deployment settings after a network change. |
+| Official connection does not trust the LAN address | Reopen and save deployment settings so the form adds the current LAN addresses to `trustedHosts`. |
+| No LAN IPv4 address detected | Connect this computer to Wi-Fi or wired LAN; you can also pin a concrete private IPv4 address with `lanHosts` in the profile. |
 | Need to roll back | Restore your backed-up profile files, disable or uninstall the plugin, and restart DSH Desktop. Disabling the plugin does not undo settings saved into the profile. |
 
 ## Security & privacy
 
 - **Full desktop access.** An approved phone is an owner of the desktop host: it can read files, run commands, and approve other devices. Keep QR codes, one-time login links, and pairing approvals private.
 - **No separate password or session layer.** The plugin does not issue its own cookies, store credentials, or copy your startup token; it obtains the one-time link through the official API for display and copying. The link can contain a credential and expires when the host restarts.
+- **Plaintext LAN HTTP.** The LAN HTTP entry is unencrypted; pairing codes and session cookies travel in plaintext on the LAN. Enable it only on a trusted LAN and never expose it to the public internet. The public entry stays HTTPS.
 - **Network boundary.** The fixed entry listens on loopback and terminates TLS itself; external exposure requires the raw-TCP tunnel you configure. The plugin does not create DNS records, certificates, tunnels, or firewall rules.
 - **Host and origin stay intact.** Requests are forwarded to the official Web service without rewriting `Host` or `Origin`, and the official connection's host/origin checks still apply. The TLS edge only adds `Secure` to `Set-Cookie` when missing.
 - **No telemetry.** The plugin has no analytics or external reporting; its network code is the local HTTPS ingress to the local official host. Sessions, device records, and credentials remain under DSH's official handling.
@@ -147,8 +156,8 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 - Declared support: DSH `>=0.4.0-alpha.1`, Node `>=24.22.3`. The `engines.dsh` range intentionally has no upper bound so a version-number change alone does not disable the plugin; upstream API changes may still require a plugin update.
 - Verified on macOS and Windows with DSH `0.4.0-rc.1` and a temporary `DSH_HOME`: official token login through the fixed HTTPS ingress, `Secure` cookies, authenticated status RPC, fixed entry ready, and session survival across a host restart and internal port change.
-- Windows also verified: npm install into an isolated `web` profile, `--dump-config` bundle resolution, `C:\...` certificate/key paths, deployment/config RPCs and config-editor writes (including a real port change and reload), and the Chinese/English settings and deployment UI in Chromium with the desktop-shell marker injected. The installed Windows Desktop window itself was not restarted with the plugin; no public tunnel or physical-phone login was tested.
-- The automated suite covers URL/trusted-host/TLS validation, `Set-Cookie` handling, streaming and WebSocket proxying, internal-port changes, config read/update/merge/validation, deployment rows, lifecycle gating, eight-language dictionaries, and packaging boundaries.
+- Windows also verified: npm install into an isolated `web` profile, `--dump-config` bundle resolution, `C:\...` certificate/key paths, deployment/config RPCs and config-editor writes (including a real port change and reload), and the Chinese/English settings and deployment UI in Chromium with the desktop-shell marker injected. On a Windows spare machine, a packed local tarball was installed into the real desktop profile; the installed DSH Desktop window saved a LAN-only configuration through the visual deployment form and kept the LAN entry listening after restart; Chromium on macOS opened the LAN HTTP address, requested pairing, and signed in after approval on Windows. No public tunnel or physical-phone login was tested.
+- The automated suite covers URL/trusted-host/TLS validation, LAN IPv4 detection, the LAN HTTP entry with `Secure` removed, LAN-only config validation and deployment-row cleanup, `Set-Cookie` handling, streaming and WebSocket proxying, internal-port changes, config read/update/merge/validation, deployment rows, lifecycle gating, eight-language dictionaries, and packaging boundaries.
 - Reproducible checks from a repository checkout (not from the npm package):
 
   ```sh

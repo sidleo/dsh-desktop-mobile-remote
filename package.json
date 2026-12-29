@@ -1,7 +1,7 @@
 {
   "name": "dsh-desktop-mobile-remote",
-  "version": "0.1.4",
-  "description": "DeepSeek Harness Desktop plugin that brings the official remote connection to the desktop window, with QR and pairing login plus a stable HTTPS mobile entry.",
+  "version": "0.2.0",
+  "description": "DeepSeek Harness Desktop plugin that brings the official remote connection to the desktop window, with QR and pairing login plus a stable HTTPS mobile entry and optional LAN HTTP access.",
   "keywords": [
     "deepseek-harness",
     "dsh",
@@ -16,8 +16,11 @@
     "pairing",
     "https",
     "tls",
+    "lan",
+    "local-network",
     "手机远程",
-    "远程访问"
+    "远程访问",
+    "局域网"
   ],
   "homepage": "https://github.com/sidleo/dsh-desktop-mobile-remote#readme",
   "bugs": {

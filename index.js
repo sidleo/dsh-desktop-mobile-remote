@@ -1,8 +1,10 @@
 import {
   LOGOUT_REALM,
   canonicalPublicUrl,
+  createHttpIngressServer,
   createStableIngressServer,
   readAndValidateTls,
+  selectLanAddresses,
   validateDeploymentConfig,
 } from './lib/relay.mjs'
 import {
@@ -84,6 +86,15 @@ const ISSUE_TEXT = {
   'public-url-host-invalid': () => '对外地址不能使用通配主机、本机地址或未指定地址',
   'cert-path-required': () => '证书文件必须配置为绝对路径',
   'key-path-required': () => '私钥文件必须配置为绝对路径',
+  'lan-host-invalid': () => '局域网监听地址必须是单个具体 IPv4 字面量列表',
+  'lan-port-invalid': () => '局域网 HTTP 端口未配置或无效（需要 1–65535）',
+  'lan-no-address': () => '未检测到可用的局域网 IPv4 地址',
+  'lan-host-conflict': params => `局域网地址 ${params.host} 与固定入口监听地址冲突`,
+  'lan-port-in-use': params => `局域网端口 ${params.host}:${params.port} 已被占用`,
+  'lan-listen-failed': params => `局域网 HTTP 入口 ${params.host} 启动失败：${params.detail}`,
+  'lan-authority-untrusted': params => `官方连接未信任局域网地址 ${params.authority}；请重新保存部署配置以同步受信任的 Host`,
+  'lan-starting': () => '局域网 HTTP 入口正在启动',
+  'lan-runtime-error': params => `局域网 HTTP 入口 ${params.host} 运行错误：${params.detail}`,
   'advertised-read-failed': params => `无法读取官方公布地址：${params.detail}`,
   'advertised-mismatch': params => `官方公布地址 ${params.advertisedUrl} 与固定入口 ${params.publicUrl} 不一致；请在部署配置中设置 web-runtime.publicUrl`,
   'trust-check-failed': params => `无法核对官方地址信任状态：${params.detail}`,
@@ -121,6 +132,9 @@ function initialState() {
     startedAt: null,
     issues: [],
     registrationIssues: [],
+    lanPort: null,
+    lanEntries: [],
+    lanIssues: [],
   }
 }
 
@@ -128,6 +142,9 @@ function makeStatusReader(ctx, validation, state) {
   return function readStatus() {
     const issues = []
     const checks = { config: false, advertisedUrl: false, trusted: false, remoteConnection: false }
+    const lanEnabled = validation.ok && validation.config.lanAccess === true
+    const httpsEnabled = validation.ok ? validation.config.httpsEnabled === true : true
+    const lan = { enabled: lanEnabled, port: state.lanPort, ready: false, addresses: [] }
     let advertisedUrl = null
     let publicUrl = validation.config?.publicUrl ?? null
     let publicAuthority = validation.config?.publicAuthority ?? null
@@ -175,7 +192,7 @@ function makeStatusReader(ctx, validation, state) {
 
     if (validation.ok) {
       issues.push(...state.issues)
-      if (state.issues.length === 0 && state.registrationIssues.length === 0) {
+      if (httpsEnabled && state.issues.length === 0 && state.registrationIssues.length === 0) {
         if (state.phase === 'starting' || state.phase === 'idle') {
           issues.push(issue('host-starting'))
         }
@@ -183,14 +200,59 @@ function makeStatusReader(ctx, validation, state) {
         if (state.phase === 'listening' && !state.listening) issues.push(issue('host-not-listening'))
       }
     }
+    if (lanEnabled) {
+      const lanIssues = [...state.lanIssues]
+      for (const entry of state.lanEntries) {
+        const authority = `${entry.host}:${entry.port}`
+        let trusted = false
+        try {
+          const root = new URL(`http://${authority}/`)
+          const admission = ctx.bail(ctx.webServer, 'webserver/authorize', {
+            headers: { host: root.host, origin: root.origin },
+            method: 'GET',
+            url: root,
+            transport: 'http',
+          }, 'anonymous')
+          trusted = admission?.kind === 'allow'
+        } catch (error) {
+          lanIssues.push(issue('trust-check-failed', { detail: messageOf(error) }))
+        }
+        if (!trusted) lanIssues.push(issue('lan-authority-untrusted', { authority }))
+        if (!entry.listening && entry.issue === null && (state.phase === 'starting' || state.phase === 'idle')) {
+          lanIssues.push(issue('lan-starting'))
+        }
+        if (entry.issue !== null) lanIssues.push(entry.issue)
+        lan.addresses.push({
+          host: entry.host,
+          port: entry.port,
+          url: `http://${authority}/`,
+          listening: entry.listening,
+          trusted,
+        })
+      }
+      const uniqueLan = []
+      const seenLan = new Set()
+      for (const item of lanIssues) {
+        const key = `${item.code}:${JSON.stringify(item.params ?? {})}`
+        if (seenLan.has(key)) continue
+        seenLan.add(key)
+        uniqueLan.push(item)
+      }
+      issues.push(...uniqueLan)
+      lan.ready = state.lanEntries.length > 0
+        && state.lanEntries.every(entry => entry.listening && entry.issue === null)
+        && uniqueLan.length === 0
+    }
     issues.push(...state.registrationIssues)
 
     const combinedStateIssues = [...state.issues, ...state.registrationIssues]
     return {
-      ready: issues.length === 0 && state.listening,
+      ready: issues.length === 0 && (!httpsEnabled || state.listening) && (!lanEnabled || lan.ready),
       blockers: [...new Set(issues.map(describeIssue))],
       issues,
       checks,
+      lan,
+      httpsEnabled,
       publicUrl,
       publicAuthority,
       advertisedUrl,
@@ -269,7 +331,10 @@ export function apply(ctx, rawConfig) {
           try {
             return {
               ok: true,
-              value: readDeploymentConfig(ctx.get('configEditor'), { advertisedUrl: advertisedUrlOf(ctx) }),
+              value: readDeploymentConfig(ctx.get('configEditor'), {
+                advertisedUrl: advertisedUrlOf(ctx),
+                lanAddresses: selectLanAddresses(),
+              }),
             }
           } catch (error) {
             return configFailure(error, 'config-read-failed')
@@ -280,7 +345,10 @@ export function apply(ctx, rawConfig) {
             const values = payload !== null && typeof payload === 'object' ? payload.values : undefined
             return {
               ok: true,
-              value: await validateDeploymentValues(ctx.get('configEditor'), values, { advertisedUrl: advertisedUrlOf(ctx) }),
+              value: await validateDeploymentValues(ctx.get('configEditor'), values, {
+                advertisedUrl: advertisedUrlOf(ctx),
+                lanAddresses: selectLanAddresses(),
+              }),
             }
           } catch (error) {
             return configFailure(error, 'config-invalid')
@@ -329,49 +397,101 @@ export function apply(ctx, rawConfig) {
     state.listening = false
     state.phase = 'closed'
     void relay?.close()
+    for (const entry of state.lanEntries) {
+      entry.listening = false
+      void entry.relay?.close()
+    }
   }, 'desktop-mobile-remote: fixed HTTPS ingress')
 
-  const issues = preflight(ctx, config)
-  if (issues.length > 0) {
-    state.phase = 'error'
-    state.issues = issues
-    return
+  const httpsEnabled = config.httpsEnabled === true
+  if (httpsEnabled) {
+    const issues = preflight(ctx, config)
+    if (issues.length > 0) {
+      state.phase = 'error'
+      state.issues = issues
+    } else {
+      let material
+      try {
+        material = readAndValidateTls(config)
+      } catch (error) {
+        state.phase = 'error'
+        state.issues = [issueFromError(error)]
+        ctx.logger?.warn?.('desktop-mobile-remote: %s', describeIssue(state.issues[0]))
+      }
+      if (material !== undefined) {
+        state.tls = { validTo: material.validTo, subject: material.subject }
+        relay = createStableIngressServer({
+          webServer: ctx.webServer,
+          tls: material,
+          onRuntimeError: error => {
+            state.listening = false
+            state.phase = 'error'
+            state.issues = [issue('host-runtime-error', { detail: messageOf(error) })]
+          },
+        })
+      }
+    }
   }
 
-  let material
-  try {
-    material = readAndValidateTls(config)
-  } catch (error) {
-    state.phase = 'error'
-    state.issues = [issueFromError(error)]
-    ctx.logger?.warn?.('desktop-mobile-remote: %s', describeIssue(state.issues[0]))
-    return
+  const settleLanOnly = () => {
+    if (httpsEnabled || state.phase !== 'starting' || state.lanEntries.length === 0) return
+    if (!state.lanEntries.every(entry => entry.listening || entry.issue !== null)) return
+    state.phase = state.lanEntries.some(entry => entry.issue !== null) ? 'error' : 'listening'
+    state.startedAt = new Date().toISOString()
   }
-  state.tls = { validTo: material.validTo, subject: material.subject }
-  relay = createStableIngressServer({
-    webServer: ctx.webServer,
-    tls: material,
-    onRuntimeError: error => {
+
+  if (config.lanAccess === true) {
+    const lanHosts = config.lanHosts ?? selectLanAddresses()
+    const lanPort = config.lanPort ?? config.listenPort
+    state.lanPort = lanPort
+    if (lanHosts.length === 0) state.lanIssues.push(issue('lan-no-address'))
+    for (const host of lanHosts) {
+      if (host === config.listenHost && lanPort === config.listenPort) {
+        state.lanIssues.push(issue('lan-host-conflict', { host }))
+        continue
+      }
+      const entry = { host, port: lanPort, relay: null, listening: false, issue: null }
+      entry.relay = createHttpIngressServer({
+        webServer: ctx.webServer,
+        onRuntimeError: error => {
+          entry.listening = false
+          entry.issue = issue('lan-runtime-error', { host, detail: messageOf(error) })
+        },
+      })
+      state.lanEntries.push(entry)
+      void entry.relay.listen(host, lanPort).then(() => {
+        if (disposed) return
+        entry.listening = true
+        settleLanOnly()
+        ctx.logger?.info?.('desktop-mobile-remote: LAN HTTP ingress listening on %s:%d', host, lanPort)
+      }).catch(error => {
+        if (disposed) return
+        entry.listening = false
+        entry.issue = error?.code === 'EADDRINUSE'
+          ? issue('lan-port-in-use', { host, port: lanPort })
+          : issue('lan-listen-failed', { host, detail: messageOf(error) })
+        settleLanOnly()
+        ctx.logger?.warn?.('desktop-mobile-remote: %s', describeIssue(entry.issue))
+      })
+    }
+  }
+
+  if (relay !== undefined) {
+    void relay.listen(config.listenHost, config.listenPort).then(() => {
+      if (disposed) return
+      state.listening = true
+      state.phase = relay.listening ? 'listening' : 'closed'
+      state.startedAt = new Date().toISOString()
+      if (state.phase === 'listening') state.issues = []
+      ctx.logger?.info?.('desktop-mobile-remote: fixed HTTPS ingress listening on %s:%d', config.listenHost, config.listenPort)
+    }).catch(error => {
+      if (disposed) return
       state.listening = false
       state.phase = 'error'
-      state.issues = [issue('host-runtime-error', { detail: messageOf(error) })]
-    },
-  })
-
-  void relay.listen(config.listenHost, config.listenPort).then(() => {
-    if (disposed) return
-    state.listening = true
-    state.phase = relay.listening ? 'listening' : 'closed'
-    state.startedAt = new Date().toISOString()
-    if (state.phase === 'listening') state.issues = []
-    ctx.logger?.info?.('desktop-mobile-remote: fixed HTTPS ingress listening on %s:%d', config.listenHost, config.listenPort)
-  }).catch(error => {
-    if (disposed) return
-    state.listening = false
-    state.phase = 'error'
-    state.issues = [error?.code === 'EADDRINUSE'
-      ? issue('port-in-use', { host: config.listenHost, port: config.listenPort })
-      : issue('listen-failed', { detail: messageOf(error) })]
-    ctx.logger?.warn?.('desktop-mobile-remote: %s', describeIssue(state.issues[0]))
-  })
+      state.issues = [error?.code === 'EADDRINUSE'
+        ? issue('port-in-use', { host: config.listenHost, port: config.listenPort })
+        : issue('listen-failed', { detail: messageOf(error) })]
+      ctx.logger?.warn?.('desktop-mobile-remote: %s', describeIssue(state.issues[0]))
+    })
+  }
 }

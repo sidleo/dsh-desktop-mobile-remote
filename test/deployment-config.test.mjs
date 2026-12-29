@@ -243,3 +243,152 @@ test('trust matching follows the official plain-HTTP Host semantics behind the p
   assert.equal(isTrustedPublicAuthority('https://example.com/', ['example.com:443']), false)
   assert.equal(isTrustedPublicAuthority('https://example.com/', ['example.com:80']), true)
 })
+
+test('reads LAN deployment values and flags missing LAN trusted hosts', async t => {
+  const tlsFixture = makeTlsFixture('DNS:example.com')
+  t.after(() => tlsFixture.cleanup())
+  const editor = deploymentEditor(tlsFixture, {
+    plugin: { lanAccess: true, lanHosts: ['192.168.1.50'], lanPort: 3092 },
+  })
+  const result = readDeploymentConfig(editor)
+  assert.equal(result.values.lanAccess, true)
+  assert.equal(result.values.lanPort, 3092)
+  assert.deepEqual(result.meta.lanAddresses, ['192.168.1.50'])
+  assert.equal(result.meta.lanPortExplicit, true)
+
+  const detected = deploymentEditor(tlsFixture, { plugin: { lanAccess: true, lanPort: 3092 } })
+  const auto = readDeploymentConfig(detected, { lanAddresses: ['10.0.0.7'] })
+  assert.deepEqual(auto.meta.lanAddresses, ['10.0.0.7'])
+
+  const error = await validateDeploymentValues(editor, {
+    publicUrl: 'https://example.com:8443/',
+    trustedHosts: ['example.com:8443'],
+    listenPort: 8443,
+    certFile: tlsFixture.certFile,
+    keyFile: tlsFixture.keyFile,
+    lanAccess: true,
+  }).then(() => null, caught => caught)
+  assert.ok(error instanceof ConnectionConfigError)
+  assert.ok(error.details.errors.some(entry => entry.code === 'trusted-host-missing'
+    && entry.params?.authority === '192.168.1.50:3092'))
+
+  const accepted = await validateDeploymentValues(editor, {
+    publicUrl: 'https://example.com:8443/',
+    trustedHosts: ['example.com:8443', '192.168.1.50:3092'],
+    listenPort: 8443,
+    certFile: tlsFixture.certFile,
+    keyFile: tlsFixture.keyFile,
+    lanAccess: true,
+  })
+  assert.equal(accepted.values.lanAccess, true)
+  assert.ok(accepted.changedRows.includes('connection'))
+  assert.ok(!accepted.changedRows.includes('plugin'))
+})
+
+test('rejects LAN access when no private LAN address is detected', async t => {
+  const tlsFixture = makeTlsFixture('DNS:example.com')
+  t.after(() => tlsFixture.cleanup())
+  const editor = deploymentEditor(tlsFixture)
+  const error = await validateDeploymentValues(editor, {
+    publicUrl: 'https://example.com:8443/',
+    trustedHosts: ['example.com:8443'],
+    listenPort: 8443,
+    certFile: tlsFixture.certFile,
+    keyFile: tlsFixture.keyFile,
+    lanAccess: true,
+  }).then(() => null, caught => caught)
+  assert.ok(error instanceof ConnectionConfigError)
+  assert.ok(errorCodes(error).includes('lan-no-address'))
+})
+
+test('saves the LAN access switch on the plugin row and preserves LAN overrides', async t => {
+  const tlsFixture = makeTlsFixture('DNS:example.com')
+  t.after(() => tlsFixture.cleanup())
+  const editor = deploymentEditor(tlsFixture, {
+    plugin: { lanHosts: ['192.168.1.50'], lanPort: 3092 },
+  })
+  await applyDeploymentRow(editor, 'plugin', {
+    publicUrl: 'https://example.com:8443/',
+    listenPort: 8443,
+    certFile: tlsFixture.certFile,
+    keyFile: tlsFixture.keyFile,
+    lanAccess: true,
+  })
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.lanAccess, true)
+  assert.deepEqual(editor.entries['desktop-mobile-remote'].state.override.lanHosts, ['192.168.1.50'])
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.lanPort, 3092)
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.keepMe, 'yes')
+})
+
+test('LAN-only deployment saves without public URL, trusted public host, or certificate', async t => {
+  const editor = fakeEditor({
+    'web-runtime': { override: { openBrowser: false } },
+    connection: { override: { trustedHosts: [] } },
+    'desktop-mobile-remote': { override: { listenHost: '127.0.0.1', keepMe: 'yes' } },
+  })
+  const read = readDeploymentConfig(editor, { lanAddresses: ['10.0.0.7'] })
+  assert.equal(read.values.publicUrl, '')
+  assert.equal(read.meta.publicConfigured, false)
+  assert.equal(read.meta.publicUrlMatches, true)
+  assert.equal(read.meta.trusted, true)
+  assert.deepEqual(read.meta.lanAddresses, ['10.0.0.7'])
+
+  const error = await validateDeploymentValues(editor, {
+    publicUrl: '', trustedHosts: [], listenPort: '', certFile: '', keyFile: '', lanAccess: true,
+  }, { lanAddresses: ['10.0.0.7'] }).then(() => null, caught => caught)
+  assert.ok(error instanceof ConnectionConfigError)
+  assert.ok(error.details.errors.some(entry => entry.code === 'trusted-host-missing'
+    && entry.params?.authority === '10.0.0.7:3091'))
+
+  const plan = await validateDeploymentValues(editor, {
+    publicUrl: '', trustedHosts: ['10.0.0.7:3091'], listenPort: '', certFile: '', keyFile: '', lanAccess: true,
+  }, { lanAddresses: ['10.0.0.7'] })
+  assert.equal(plan.values.publicUrl, '')
+  assert.equal(plan.values.listenPort, 3091)
+  assert.equal(plan.values.certFile, '')
+  assert.equal(plan.values.keyFile, '')
+  assert.equal(plan.values.lanAccess, true)
+  assert.deepEqual(plan.changedRows, ['connection', 'plugin'])
+
+  await applyDeploymentRow(editor, 'connection', { trustedHosts: plan.values.trustedHosts })
+  await applyDeploymentRow(editor, 'plugin', {
+    publicUrl: '', listenPort: 3091, certFile: '', keyFile: '', lanAccess: true,
+  })
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.publicUrl, '')
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.listenPort, 3091)
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.lanAccess, true)
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.keepMe, 'yes')
+})
+
+test('switching from public HTTPS to LAN-only clears public rows', async t => {
+  const tlsFixture = makeTlsFixture('DNS:example.com')
+  t.after(() => tlsFixture.cleanup())
+  const editor = deploymentEditor(tlsFixture)
+  const plan = await validateDeploymentValues(editor, {
+    publicUrl: '', trustedHosts: ['10.0.0.7:8443'], listenPort: 8443, certFile: '', keyFile: '', lanAccess: true,
+  }, { lanAddresses: ['10.0.0.7'] })
+  assert.equal(plan.values.publicUrl, '')
+  assert.equal(plan.values.certFile, '')
+  assert.equal(plan.values.keyFile, '')
+  assert.ok(plan.changedRows.includes('connection'))
+  assert.ok(plan.changedRows.includes('webRuntime'))
+  assert.ok(plan.changedRows.includes('plugin'))
+
+  await applyDeploymentRow(editor, 'webRuntime', { publicUrl: '' })
+  assert.equal('publicUrl' in editor.entries['web-runtime'].state.override, false)
+  assert.equal(editor.entries['web-runtime'].state.override.openBrowser, false)
+  await applyDeploymentRow(editor, 'plugin', {
+    publicUrl: '', listenPort: 8443, certFile: '', keyFile: '', lanAccess: true,
+  })
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.publicUrl, '')
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.certFile, '')
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.keyFile, '')
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.lanAccess, true)
+  assert.equal(editor.entries['desktop-mobile-remote'].state.override.keepMe, 'yes')
+
+  const after = readDeploymentConfig(editor, { lanAddresses: ['10.0.0.7'] })
+  assert.equal(after.values.publicUrl, '')
+  assert.equal(after.meta.publicConfigured, false)
+  assert.equal(after.meta.publicUrlMatches, true)
+  assert.equal(after.meta.trusted, true)
+})

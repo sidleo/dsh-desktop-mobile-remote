@@ -3,7 +3,9 @@ import test from 'node:test'
 import {
   canonicalPublicUrl,
   deriveTrustedAuthority,
+  insecureSetCookie,
   readAndValidateTls,
+  selectLanAddresses,
   secureSetCookie,
   validateDeploymentConfig,
 } from '../lib/relay.mjs'
@@ -67,6 +69,95 @@ test('Secure is added to Set-Cookie without changing credential material', () =>
   assert.equal(secured, `${original}; Secure`)
   assert.equal(secureSetCookie(secured), secured)
   assert.equal(secureSetCookie(`${original}; secure`), `${original}; secure`)
+})
+
+test('insecureSetCookie removes only the Secure attribute', () => {
+  const cookie = 'dsh-remote-abc=v2.abc.def; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict; Secure'
+  assert.equal(insecureSetCookie(cookie),
+    'dsh-remote-abc=v2.abc.def; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict')
+  const noSecure = 'dsh-auth-other=v1.xyz; Path=/; SameSite=Strict'
+  assert.equal(insecureSetCookie(noSecure), noSecure)
+})
+
+test('LAN address selection keeps concrete private IPv4 interfaces only', () => {
+  const interfaces = {
+    lo0: [{ address: '127.0.0.1', family: 'IPv4', internal: true }],
+    en0: [
+      { address: '192.168.1.50', family: 'IPv4', internal: false },
+      { address: 'fe80::1', family: 'IPv6', internal: false },
+    ],
+    en1: [{ address: '10.0.0.7', family: 4, internal: false }],
+    utun0: [{ address: '100.64.0.1', family: 'IPv4', internal: false }],
+    bridge0: [
+      { address: '172.16.5.4', family: 'IPv4', internal: false },
+      { address: '172.32.0.1', family: 'IPv4', internal: false },
+      { address: '192.168.1.50', family: 'IPv4', internal: false },
+      { address: '169.254.2.3', family: 'IPv4', internal: false },
+    ],
+  }
+  assert.deepEqual(selectLanAddresses(interfaces), ['192.168.1.50', '10.0.0.7', '172.16.5.4'])
+  assert.deepEqual(selectLanAddresses({}), [])
+})
+
+test('deployment config accepts optional LAN access without a certificate change', () => {
+  const base = {
+    listenHost: '127.0.0.1',
+    listenPort: 3091,
+    publicUrl: 'https://dsh.example:8443/',
+    certFile: '/tmp/cert.pem',
+    keyFile: '/tmp/key.pem',
+  }
+  const off = validateDeploymentConfig(base)
+  assert.equal(off.ok, true)
+  assert.equal(off.config.lanAccess, false)
+  assert.equal(off.config.lanHosts, null)
+  assert.equal(off.config.lanPort, null)
+
+  const on = validateDeploymentConfig({
+    ...base,
+    lanAccess: true,
+    lanHosts: ['192.168.1.50', '192.168.1.50'],
+    lanPort: 3092,
+  })
+  assert.equal(on.ok, true)
+  assert.equal(on.config.lanAccess, true)
+  assert.deepEqual(on.config.lanHosts, ['192.168.1.50'])
+  assert.equal(on.config.lanPort, 3092)
+
+  const bad = validateDeploymentConfig({
+    ...base,
+    lanAccess: true,
+    lanHosts: ['0.0.0.0'],
+    lanPort: 70000,
+  })
+  assert.equal(bad.ok, false)
+  assert.deepEqual(bad.issues.map(entry => entry.code), ['lan-host-invalid', 'lan-port-invalid'])
+})
+
+test('LAN-only deployment config needs no public URL or certificate', () => {
+  const result = validateDeploymentConfig({ lanAccess: true, lanHosts: ['192.168.1.50'] })
+  assert.equal(result.ok, true)
+  assert.equal(result.config.httpsEnabled, false)
+  assert.equal(result.config.listenPort, 3091)
+  assert.equal(result.config.publicUrl, null)
+  assert.equal(result.config.publicAuthority, null)
+  assert.equal(result.config.certFile, '')
+  assert.equal(result.config.keyFile, '')
+
+  const partial = validateDeploymentConfig({ lanAccess: true, publicUrl: 'https://dsh.example/' })
+  assert.equal(partial.ok, false)
+  assert.deepEqual(partial.issues.map(entry => entry.code), ['cert-path-required', 'key-path-required'])
+
+  const clearedPublic = validateDeploymentConfig({
+    lanAccess: true,
+    publicUrl: '',
+    certFile: '/tmp/example-cert.pem',
+    keyFile: '/tmp/example-key.pem',
+  })
+  assert.equal(clearedPublic.ok, true)
+  assert.equal(clearedPublic.config.httpsEnabled, false)
+  assert.equal(clearedPublic.config.certFile, '')
+  assert.equal(clearedPublic.config.keyFile, '')
 })
 
 test('TLS validation covers expiry, key pair and hostname', () => {

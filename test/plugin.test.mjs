@@ -39,8 +39,8 @@ function fakeHost({ advertisedUrl, upstreamPort, allow = true }) {
     },
     bail(_subject, event, facts) {
       if (event !== 'webserver/authorize') return undefined
-      if (!allow) return { kind: 'deny', status: 403 }
-      return { kind: 'allow' }
+      const allowed = typeof allow === 'function' ? allow(facts) : allow
+      return allowed ? { kind: 'allow' } : { kind: 'deny', status: 403 }
     },
     logger: { info() {}, warn() {} },
     inject(names, callback) {
@@ -96,6 +96,7 @@ test('host registers status RPC, follows the dynamic desktop port, and closes cl
   assert.equal(ready.relay.listenPort, port)
   assert.equal(ready.logoutRealm, 'dsh-desktop-mobile')
   assert.equal(ready.checks.remoteConnection, true)
+  assert.equal(ready.lan.enabled, false)
   assert.deepEqual(ready.issues, [])
 
   const body = await new Promise((resolve, reject) => {
@@ -222,4 +223,211 @@ test('fixed ingress stays up while the official remote connection service reload
     return status.ready ? status : undefined
   })
   assert.equal(ready.checks.remoteConnection, true)
+})
+
+test('LAN HTTP entry starts beside HTTPS and strips Secure from its cookies', async t => {
+  const tlsFixture = makeTlsFixture()
+  t.after(() => tlsFixture.cleanup())
+  let seen
+  const upstream = http.createServer((req, res) => {
+    seen = { host: req.headers.host, origin: req.headers.origin }
+    res.writeHead(200, {
+      'set-cookie': 'dsh-remote-lan=v2.signed; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict; Secure',
+    })
+    res.end('lan desktop')
+  })
+  const upstreamAddress = await listen(upstream)
+  t.after(async () => { await close(upstream) })
+  const httpsPort = await freePort()
+  const lanPort = await freePort()
+  const publicUrl = 'https://dsh.test:8443/'
+  const fake = fakeHost({ advertisedUrl: publicUrl, upstreamPort: upstreamAddress.port })
+  apply(fake.context, {
+    listenHost: '127.0.0.1',
+    listenPort: httpsPort,
+    publicUrl,
+    certFile: tlsFixture.certFile,
+    keyFile: tlsFixture.keyFile,
+    lanAccess: true,
+    lanHosts: ['127.0.0.1'],
+    lanPort,
+  })
+  t.after(() => fake.dispose())
+
+  const ready = await waitFor(async () => {
+    const status = await statusOf(fake)
+    return status.ready ? status : undefined
+  })
+  assert.equal(ready.lan.enabled, true)
+  assert.equal(ready.lan.ready, true)
+  assert.equal(ready.lan.port, lanPort)
+  assert.deepEqual(ready.lan.addresses, [{
+    host: '127.0.0.1',
+    port: lanPort,
+    url: `http://127.0.0.1:${lanPort}/`,
+    listening: true,
+    trusted: true,
+  }])
+
+  const result = await new Promise((resolve, reject) => {
+    const req = http.request({
+      host: '127.0.0.1',
+      port: lanPort,
+      path: '/',
+      headers: {
+        host: `127.0.0.1:${lanPort}`,
+        origin: `http://127.0.0.1:${lanPort}`,
+      },
+    }, res => {
+      const chunks = []
+      res.on('data', chunk => chunks.push(chunk))
+      res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks).toString() }))
+    })
+    req.on('error', reject)
+    req.end()
+  })
+  assert.equal(result.body, 'lan desktop')
+  assert.equal(seen.host, `127.0.0.1:${lanPort}`)
+  assert.equal(seen.origin, `http://127.0.0.1:${lanPort}`)
+  assert.deepEqual(result.headers['set-cookie'], [
+    'dsh-remote-lan=v2.signed; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict',
+  ])
+
+  await fake.dispose()
+  await waitFor(async () => {
+    const status = await statusOf(fake)
+    return status.lan.ready === false
+      && status.lan.addresses.every(entry => entry.listening === false)
+  })
+})
+
+test('LAN entries report untrusted addresses without stopping the HTTPS entry', async t => {
+  const tlsFixture = makeTlsFixture()
+  t.after(() => tlsFixture.cleanup())
+  const upstream = http.createServer((_req, res) => res.end('official desktop'))
+  const upstreamAddress = await listen(upstream)
+  t.after(async () => { await close(upstream) })
+  const httpsPort = await freePort()
+  const lanPort = await freePort()
+  const publicUrl = 'https://dsh.test:8443/'
+  const fake = fakeHost({
+    advertisedUrl: publicUrl,
+    upstreamPort: upstreamAddress.port,
+    allow: facts => facts?.headers?.host === 'dsh.test:8443',
+  })
+  apply(fake.context, {
+    listenHost: '127.0.0.1',
+    listenPort: httpsPort,
+    publicUrl,
+    certFile: tlsFixture.certFile,
+    keyFile: tlsFixture.keyFile,
+    lanAccess: true,
+    lanHosts: ['127.0.0.1'],
+    lanPort,
+  })
+  t.after(() => fake.dispose())
+
+  const status = await waitFor(async () => {
+    const current = await statusOf(fake)
+    return current.relay.listening
+      && current.lan.addresses.length > 0
+      && current.lan.addresses[0].listening
+      && current.lan.addresses[0].trusted === false
+      ? current
+      : undefined
+  })
+  assert.equal(status.ready, false)
+  assert.equal(status.relay.listening, true)
+  assert.equal(status.lan.ready, false)
+  assert.equal(status.lan.addresses[0].listening, true)
+  assert.ok(status.issues.some(issue => issue.code === 'lan-authority-untrusted'
+    && issue.params.authority === `127.0.0.1:${lanPort}`))
+})
+
+test('a busy LAN port is reported while the HTTPS entry keeps working', async t => {
+  const tlsFixture = makeTlsFixture()
+  t.after(() => tlsFixture.cleanup())
+  const upstream = http.createServer((_req, res) => res.end('official desktop'))
+  const upstreamAddress = await listen(upstream)
+  t.after(async () => { await close(upstream) })
+  const occupied = net.createServer()
+  await new Promise(resolve => occupied.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise(resolve => occupied.close(resolve)))
+  const lanPort = occupied.address().port
+  const httpsPort = await freePort()
+  const publicUrl = 'https://dsh.test:8443/'
+  const fake = fakeHost({ advertisedUrl: publicUrl, upstreamPort: upstreamAddress.port })
+  apply(fake.context, {
+    listenHost: '127.0.0.1',
+    listenPort: httpsPort,
+    publicUrl,
+    certFile: tlsFixture.certFile,
+    keyFile: tlsFixture.keyFile,
+    lanAccess: true,
+    lanHosts: ['127.0.0.1'],
+    lanPort,
+  })
+  t.after(() => fake.dispose())
+
+  const status = await waitFor(async () => {
+    const current = await statusOf(fake)
+    return current.issues.some(issue => issue.code === 'lan-port-in-use') ? current : undefined
+  })
+  assert.equal(status.ready, false)
+  assert.equal(status.relay.listening, true)
+  assert.equal(status.lan.ready, false)
+  assert.equal(status.lan.addresses[0].listening, false)
+  assert.ok(status.issues.some(issue => issue.code === 'lan-port-in-use'
+    && issue.params.host === '127.0.0.1' && issue.params.port === lanPort))
+})
+
+test('LAN-only host starts without public URL or certificate', async t => {
+  const upstream = http.createServer((_req, res) => res.end('lan only desktop'))
+  const upstreamAddress = await listen(upstream)
+  t.after(async () => { await close(upstream) })
+  const lanPort = await freePort()
+  const fake = fakeHost({ advertisedUrl: 'http://127.0.0.1:1/', upstreamPort: upstreamAddress.port })
+  apply(fake.context, {
+    lanAccess: true,
+    lanHosts: ['127.0.0.1'],
+    lanPort,
+  })
+  t.after(() => fake.dispose())
+
+  const status = await waitFor(async () => {
+    const current = await statusOf(fake)
+    return current.ready ? current : undefined
+  })
+  assert.equal(status.httpsEnabled, false)
+  assert.equal(status.publicUrl, null)
+  assert.equal(status.publicAuthority, null)
+  assert.equal(status.relay.listening, false)
+  assert.equal(status.tls, null)
+  assert.equal(status.lan.enabled, true)
+  assert.equal(status.lan.ready, true)
+  assert.equal(status.lan.port, lanPort)
+  assert.deepEqual(status.lan.addresses, [{
+    host: '127.0.0.1',
+    port: lanPort,
+    url: `http://127.0.0.1:${lanPort}/`,
+    listening: true,
+    trusted: true,
+  }])
+  assert.deepEqual(status.issues, [])
+
+  const body = await new Promise((resolve, reject) => {
+    const req = http.request({
+      host: '127.0.0.1',
+      port: lanPort,
+      path: '/',
+      headers: { host: `127.0.0.1:${lanPort}` },
+    }, res => {
+      const chunks = []
+      res.on('data', chunk => chunks.push(chunk))
+      res.on('end', () => resolve(Buffer.concat(chunks).toString()))
+    })
+    req.on('error', reject)
+    req.end()
+  })
+  assert.equal(body, 'lan only desktop')
 })

@@ -41,3 +41,9 @@
     # Absolute paths; certificate must cover the public hostname and include the full chain.
     certFile: /etc/dsh/phone.example.com/fullchain.pem
     keyFile: /etc/dsh/phone.example.com/privkey.pem
+    # Optional plain-HTTP LAN entry. It needs no certificate and uses the same
+    # port as listenPort unless lanPort is set. lanHosts is optional: when
+    # omitted, the plugin binds private IPv4 LAN addresses it detects.
+    lanAccess: false
+    # lanPort: 3092
+    # lanHosts: [192.168.1.50]

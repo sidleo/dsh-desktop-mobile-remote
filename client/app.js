@@ -830,19 +830,26 @@ function FixedEntrySection({ t, rpcStatus }) {
 
   const checking = hostStatus === null && !hostFailed
   const ready = Boolean(hostStatus?.ready)
+  const httpsEnabled = hostStatus?.httpsEnabled !== false
   const url = hostStatus?.publicUrl ?? null
+  const lan = hostStatus?.lan ?? null
+  const lanEnabled = Boolean(lan?.enabled)
+  const lanAddresses = Array.isArray(lan?.addresses) ? lan.addresses : []
   const checkDefs = [
-    ['listening', Boolean(hostStatus?.relay?.listening)],
-    ['advertisedUrl', Boolean(hostStatus?.checks?.advertisedUrl)],
-    ['trusted', Boolean(hostStatus?.checks?.trusted)],
+    ...(httpsEnabled ? [
+      ['listening', Boolean(hostStatus?.relay?.listening)],
+      ['advertisedUrl', Boolean(hostStatus?.checks?.advertisedUrl)],
+      ['trusted', Boolean(hostStatus?.checks?.trusted)],
+    ] : []),
     ['remoteConnection', Boolean(hostStatus?.checks?.remoteConnection)],
-    ['tls', Boolean(hostStatus?.tls)],
+    ...(httpsEnabled ? [['tls', Boolean(hostStatus?.tls)]] : []),
+    ...(lanEnabled ? [['lan', Boolean(lan?.ready)]] : []),
   ]
 
-  const copyAddress = async () => {
-    if (!url || copying) return
+  const copyAddress = async target => {
+    if (!target || copying) return
     setCopying(true)
-    const copied = await copyText(url)
+    const copied = await copyText(target)
     setCopying(false)
     toastSeqRef.current += 1
     setCopyToast({
@@ -859,22 +866,41 @@ function FixedEntrySection({ t, rpcStatus }) {
           h('div', { className: 'dmr-extra-status' },
             h(StateDot, { state: checking ? 'ongoing' : ready ? 'done' : 'warning' }),
             h('p', { className: 'dmr-description' },
-              t(checking ? 'extra.status.checking' : ready ? 'extra.status.ready' : 'extra.status.notReady'))),
+              t(checking
+                ? 'extra.status.checking'
+                : ready ? (httpsEnabled ? 'extra.status.ready' : 'extra.status.readyLan') : 'extra.status.notReady'))),
           h(Button, {
             variant: 'outline', size: 'sm',
             onClick: () => setRevision(value => value + 1),
           }, t('extra.recheck'))),
-        h('p', { className: 'dmr-description' }, t('extra.description')),
-        h('div', { className: 'dmr-field' },
-          h('p', { className: 'dmr-extra-label' }, t('extra.address')),
-          h('div', { className: 'dmr-link-row' },
-            h('div', { className: 'dmr-link-preview' },
-              h('code', { className: 'dmr-link-url' }, url ?? t('extra.notConfigured'))),
-            h(Button, {
-              variant: 'outline', size: 'sm', disabled: !url || copying,
-              onClick: () => { void copyAddress() },
-            }, t('extra.copyAddress'))),
-          h('p', { className: 'dmr-description' }, t('extra.copyAddressHint'))),
+        h('p', { className: 'dmr-description' }, t(httpsEnabled ? 'extra.description' : 'extra.descriptionLanOnly')),
+        httpsEnabled
+          ? h('div', { className: 'dmr-field' },
+            h('p', { className: 'dmr-extra-label' }, t('extra.address')),
+            h('div', { className: 'dmr-link-row' },
+              h('div', { className: 'dmr-link-preview' },
+                h('code', { className: 'dmr-link-url' }, url ?? t('extra.notConfigured'))),
+              h(Button, {
+                variant: 'outline', size: 'sm', disabled: !url || copying,
+                onClick: () => { void copyAddress(url) },
+              }, t('extra.copyAddress'))),
+            h('p', { className: 'dmr-description' }, t('extra.copyAddressHint')))
+          : null,
+        lanEnabled
+          ? h('div', { className: 'dmr-field' },
+            h('p', { className: 'dmr-extra-label' }, t('extra.lanAddress')),
+            lanAddresses.length === 0
+              ? h('div', { className: 'dmr-link-preview' },
+                h('code', { className: 'dmr-link-url' }, t('extra.notConfigured')))
+              : lanAddresses.map(entry => h('div', { key: entry.url, className: 'dmr-link-row' },
+                h('div', { className: 'dmr-link-preview' },
+                  h('code', { className: 'dmr-link-url' }, entry.url)),
+                h(Button, {
+                  variant: 'outline', size: 'sm', disabled: copying,
+                  onClick: () => { void copyAddress(entry.url) },
+                }, t('extra.copyAddress')))),
+            h('p', { className: 'dmr-description' }, t('extra.lanHint')))
+          : null,
         h('ul', { className: 'dmr-checks', 'aria-label': t('extra.checksLabel') },
           checkDefs.map(([key, ok]) => {
             const state = checking ? 'ongoing' : ok ? 'done' : 'warning'
@@ -1239,6 +1265,7 @@ function remoteConfigError(error, t, fallbackKey) {
 const DEPLOYMENT_GROUPS = [
   ['address', 'deploy.group.address'],
   ['entry', 'deploy.group.entry'],
+  ['lan', 'deploy.group.lan'],
 ]
 
 const DEPLOYMENT_FIELDS = [
@@ -1247,6 +1274,7 @@ const DEPLOYMENT_FIELDS = [
   { path: 'listenPort', group: 'entry', input: 'integer', min: 1, max: 65535, labelKey: 'deploy.field.listenPort.label', helpKey: 'deploy.field.listenPort.help' },
   { path: 'certFile', group: 'entry', input: 'text', fullRow: true, labelKey: 'deploy.field.certFile.label', helpKey: 'deploy.field.certFile.help' },
   { path: 'keyFile', group: 'entry', input: 'text', fullRow: true, labelKey: 'deploy.field.keyFile.label', helpKey: 'deploy.field.keyFile.help' },
+  { path: 'lanAccess', group: 'lan', input: 'checkbox', fullRow: true, labelKey: 'deploy.field.lanAccess.label', helpKey: 'deploy.field.lanAccess.help' },
 ]
 
 function draftFromDeployment(values) {
@@ -1256,7 +1284,40 @@ function draftFromDeployment(values) {
     listenPort: values.listenPort === null || values.listenPort === undefined ? '' : String(values.listenPort),
     certFile: values.certFile ?? '',
     keyFile: values.keyFile ?? '',
+    lanAccess: values.lanAccess === true,
   }
+}
+
+function deploymentLanPort(snapshot, listenPort) {
+  return snapshot?.meta?.lanPortExplicit === true ? Number(snapshot.values?.lanPort) : listenPort
+}
+
+function lanAuthoritiesOf(snapshot, listenPort) {
+  const addresses = Array.isArray(snapshot?.meta?.lanAddresses) ? snapshot.meta.lanAddresses : []
+  const port = deploymentLanPort(snapshot, listenPort)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return []
+  return addresses.map(host => `${host}:${port}`)
+}
+
+function lanUrlsOf(snapshot, listenPort) {
+  return lanAuthoritiesOf(snapshot, listenPort).map(authority => `http://${authority}/`)
+}
+
+function addLanAuthorities(trustedHostsText, snapshot, listenPort) {
+  const entries = String(trustedHostsText ?? '').split(/[\n,]+/).map(entry => entry.trim()).filter(entry => entry !== '')
+  for (const authority of lanAuthoritiesOf(snapshot, listenPort)) {
+    if (!entries.includes(authority)) entries.push(authority)
+  }
+  return entries.join('\n')
+}
+
+function draftFromSnapshot(snapshot) {
+  const draft = draftFromDeployment(snapshot.values)
+  if (draft.lanAccess === true) {
+    if (String(draft.listenPort ?? '').trim() === '') draft.listenPort = '3091'
+    draft.trustedHosts = addLanAuthorities(draft.trustedHosts, snapshot, Number(draft.listenPort))
+  }
+  return draft
 }
 
 function trustedAuthorityOf(entry, scheme) {
@@ -1291,24 +1352,30 @@ function deploymentTrustsPublicUrl(publicUrl, trustedHosts) {
 
 function validateDeploymentDraft(draft, snapshot, t) {
   const errors = {}
+  const lanAccess = draft.lanAccess === true
   const publicText = String(draft.publicUrl ?? '').trim()
+  const certFile = String(draft.certFile ?? '').trim()
+  const keyFile = String(draft.keyFile ?? '').trim()
+  const publicEnabled = !lanAccess || publicText !== ''
   let url = null
-  if (publicText === '') {
-    errors.publicUrl = t('deploy.error.required')
-  } else {
-    try {
-      url = new URL(publicText)
-    } catch {
-      errors.publicUrl = t('deploy.error.publicUrl')
-    }
-    if (url !== null) {
-      const hostname = url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
-      const loopback = hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '0.0.0.0'
-        || hostname === '::' || hostname === '::1' || hostname.startsWith('127.')
-      if (url.protocol !== 'https:' || url.username !== '' || url.password !== ''
-        || url.search !== '' || url.hash !== '' || url.pathname !== '/'
-        || hostname.includes('*') || loopback) {
+  if (publicEnabled) {
+    if (publicText === '') {
+      errors.publicUrl = t('deploy.error.required')
+    } else {
+      try {
+        url = new URL(publicText)
+      } catch {
         errors.publicUrl = t('deploy.error.publicUrl')
+      }
+      if (url !== null) {
+        const hostname = url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+        const loopback = hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '0.0.0.0'
+          || hostname === '::' || hostname === '::1' || hostname.startsWith('127.')
+        if (url.protocol !== 'https:' || url.username !== '' || url.password !== ''
+          || url.search !== '' || url.hash !== '' || url.pathname !== '/'
+          || hostname.includes('*') || loopback) {
+          errors.publicUrl = t('deploy.error.publicUrl')
+        }
       }
     }
   }
@@ -1336,24 +1403,35 @@ function validateDeploymentDraft(draft, snapshot, t) {
   }
   if (invalidHost) {
     errors.trustedHosts = t('deploy.error.trustedHost')
-  } else if (url !== null && errors.publicUrl === undefined && !deploymentTrustsPublicUrl(publicText, trustedHosts)) {
+  } else if (publicEnabled && url !== null && errors.publicUrl === undefined && !deploymentTrustsPublicUrl(publicText, trustedHosts)) {
     errors.trustedHosts = t('deploy.error.trustedMissing', { authority: url.host })
   }
 
   const portText = String(draft.listenPort ?? '').trim()
   let listenPort = null
   if (portText === '') {
-    errors.listenPort = t('deploy.error.required')
+    if (lanAccess) listenPort = 3091
+    else errors.listenPort = t('deploy.error.required')
   } else {
     const parsed = Number(portText)
     if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) errors.listenPort = t('deploy.error.port')
     else listenPort = parsed
   }
 
-  const certFile = String(draft.certFile ?? '').trim()
-  const keyFile = String(draft.keyFile ?? '').trim()
-  if (certFile === '') errors.certFile = t('deploy.error.required')
-  if (keyFile === '') errors.keyFile = t('deploy.error.required')
+  if (publicEnabled) {
+    if (certFile === '') errors.certFile = t('deploy.error.required')
+    if (keyFile === '') errors.keyFile = t('deploy.error.required')
+  }
+
+  const lanAddresses = Array.isArray(snapshot.meta?.lanAddresses) ? snapshot.meta.lanAddresses : []
+  if (lanAccess && lanAddresses.length === 0) {
+    errors.lanAccess = t('deploy.error.lanNoAddress')
+  }
+  if (lanAccess && errors.lanAccess === undefined && listenPort !== null) {
+    for (const authority of lanAuthoritiesOf(snapshot, listenPort)) {
+      if (!trustedHosts.includes(authority)) trustedHosts.push(authority)
+    }
+  }
 
   const initial = draftFromDeployment(snapshot.values)
   const hasChanges = DEPLOYMENT_FIELDS.some(spec => String(initial[spec.path] ?? '') !== String(draft[spec.path] ?? ''))
@@ -1361,7 +1439,15 @@ function validateDeploymentDraft(draft, snapshot, t) {
     && (!snapshot.meta.publicUrlMatches || !snapshot.meta.trusted)
   return {
     errors,
-    values: { publicUrl: publicText, trustedHosts, listenPort, certFile, keyFile },
+    values: {
+      publicUrl: publicEnabled ? publicText : '',
+      trustedHosts,
+      listenPort,
+      certFile: publicEnabled ? certFile : '',
+      keyFile: publicEnabled ? keyFile : '',
+      lanAccess,
+      publicEnabled,
+    },
     hasChanges,
     valid: Object.keys(errors).length === 0 && (hasChanges || needsSync),
   }
@@ -1418,21 +1504,31 @@ function wait(milliseconds) {
 
 function deploymentRowMatches(row, current, desired) {
   if (row === 'connection') return JSON.stringify(current.trustedHosts) === JSON.stringify(desired.trustedHosts)
-  if (row === 'webRuntime') return current.webRuntimePublicUrl === desired.publicUrl
-  return current.pluginPublicUrl === desired.publicUrl
+  if (row === 'webRuntime') {
+    if (desired.publicUrl === '') return current.webRuntimePublicUrl === null || current.webRuntimePublicUrl === ''
+    return current.webRuntimePublicUrl === desired.publicUrl
+  }
+  return (current.pluginPublicUrl ?? '') === desired.publicUrl
     && Number(current.listenPort) === Number(desired.listenPort)
     && current.certFile === desired.certFile
     && current.keyFile === desired.keyFile
+    && (current.lanAccess === true) === (desired.lanAccess === true)
 }
 
 function deploymentMatchesAll(current, desired) {
-  return current.publicUrl === desired.publicUrl
-    && current.webRuntimePublicUrl === desired.publicUrl
-    && current.pluginPublicUrl === desired.publicUrl
+  const publicMatches = desired.publicUrl === ''
+    ? (current.pluginPublicUrl ?? '') === ''
+      && (current.webRuntimePublicUrl === null || current.webRuntimePublicUrl === '')
+      && (current.publicUrl ?? '') === ''
+    : current.publicUrl === desired.publicUrl
+      && current.webRuntimePublicUrl === desired.publicUrl
+      && current.pluginPublicUrl === desired.publicUrl
+  return publicMatches
     && JSON.stringify(current.trustedHosts) === JSON.stringify(desired.trustedHosts)
     && Number(current.listenPort) === Number(desired.listenPort)
     && current.certFile === desired.certFile
     && current.keyFile === desired.keyFile
+    && (current.lanAccess === true) === (desired.lanAccess === true)
 }
 
 function ConfigField({ t, spec, formId, value, onChange, error, defaultValue, disabled }) {
@@ -1452,7 +1548,18 @@ function ConfigField({ t, spec, formId, value, onChange, error, defaultValue, di
     ...((spec.input === 'text' || spec.input === 'textarea') && value ? { title: value } : {}),
   }
   let control
-  if (spec.input === 'select') {
+  if (spec.input === 'checkbox') {
+    control = h('input', {
+      id,
+      type: 'checkbox',
+      checked: value === true,
+      disabled,
+      className: 'dmr-config-checkbox',
+      'aria-describedby': describedBy,
+      ...(error ? { 'aria-invalid': true } : {}),
+      onChange: event => onChange(event.target.checked),
+    })
+  } else if (spec.input === 'select') {
     control = h('select', { ...common, onChange: event => onChange(event.target.value) },
       spec.options.map(option => h('option', { key: option, value: option }, t(`config.option.${option}`))))
   } else if (spec.input === 'textarea') {
@@ -1759,7 +1866,7 @@ function DeploymentConfigSection({ t, readDeploymentConfig, validateDeploymentCo
     }
     if (result?.ok && result.value && result.value.values && result.value.meta) {
       setSnapshot(result.value)
-      setDraft(draftFromDeployment(result.value.values))
+      setDraft(draftFromSnapshot(result.value))
     } else {
       setSnapshot(null)
       setLoadError(result?.error ?? { code: 'config-read-failed' })
@@ -1786,10 +1893,21 @@ function DeploymentConfigSection({ t, readDeploymentConfig, validateDeploymentCo
   }
 
   const validation = snapshot ? validateDeploymentDraft(draft, snapshot, t) : null
+  const lanPreviewUrls = snapshot !== null && draft.lanAccess === true
+    ? lanUrlsOf(snapshot, Number(draft.listenPort))
+    : []
 
   const changeField = (path, value) => {
     if (saveError !== null) setSaveError(null)
-    setDraft(previous => ({ ...previous, [path]: value }))
+    setDraft(previous => {
+      const next = { ...previous, [path]: value }
+      if (snapshot !== null && next.lanAccess === true && (path === 'lanAccess' || path === 'listenPort')) {
+        if (path === 'lanAccess' && String(next.listenPort ?? '').trim() === '') next.listenPort = '3091'
+        const port = path === 'listenPort' ? Number(value) : Number(next.listenPort)
+        next.trustedHosts = addLanAuthorities(next.trustedHosts, snapshot, port)
+      }
+      return next
+    })
   }
 
   async function waitForRow(row, desired, timeoutMs) {
@@ -1873,6 +1991,7 @@ function DeploymentConfigSection({ t, readDeploymentConfig, validateDeploymentCo
               listenPort: desired.listenPort,
               certFile: desired.certFile,
               keyFile: desired.keyFile,
+              lanAccess: desired.lanAccess === true,
             }
         let applied = false
         let lastError = null
@@ -1916,7 +2035,7 @@ function DeploymentConfigSection({ t, readDeploymentConfig, validateDeploymentCo
         final = await waitForFinal(desired, 15000)
         if (!final.ok) throw { code: 'deploy-final-verify-failed', details: { rowLabel: t('deploy.row.plugin') } }
         setSnapshot(final.snapshot)
-        setDraft(draftFromDeployment(final.snapshot.values))
+        setDraft(draftFromSnapshot(final.snapshot))
       }
       setSaving(false)
       setOpen(false)
@@ -1930,7 +2049,7 @@ function DeploymentConfigSection({ t, readDeploymentConfig, validateDeploymentCo
         const refreshed = await withTimeout(readDeploymentConfig(), 6000)
         if (refreshed?.ok && refreshed.value) {
           setSnapshot(refreshed.value)
-          setDraft(draftFromDeployment(refreshed.value.values))
+          setDraft(draftFromSnapshot(refreshed.value))
         }
       } catch {}
     }
@@ -1961,6 +2080,9 @@ function DeploymentConfigSection({ t, readDeploymentConfig, validateDeploymentCo
         ? h('p', { className: 'dmr-config-warning' },
           t('deploy.warning.trusted', { authority: snapshot.meta.publicAuthority }))
         : null,
+      draft.lanAccess === true
+        ? h('p', { className: 'dmr-config-warning' }, t('deploy.warning.lan'))
+        : null,
       saveError !== null
         ? h('p', { className: 'dmr-error', role: 'alert' }, saveError)
         : null,
@@ -1984,7 +2106,11 @@ function DeploymentConfigSection({ t, readDeploymentConfig, validateDeploymentCo
             disabled: saving,
             onChange: value => changeField(spec.path, value),
           }))))
-      }))
+      }),
+      lanPreviewUrls.length > 0
+        ? h('p', { className: 'dmr-description' },
+          t('deploy.lan.addresses', { urls: lanPreviewUrls.join('  ') }))
+        : null)
   }
 
   let footer = h(Button, {
@@ -2421,6 +2547,8 @@ body:has(.dmr-config-dialog) [role="dialog"][aria-modal="true"]:not(.dmr-config-
 }
 .dmr-config-input:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }
 .dmr-config-input:disabled { opacity: .55; cursor: default; }
+.dmr-config-checkbox { width: 18px; height: 18px; margin: 0; accent-color: var(--dsw-alias-state-business-primary); }
+.dmr-config-checkbox:disabled { opacity: .55; cursor: default; }
 textarea.dmr-config-input {
   height: auto;
   min-height: 76px;

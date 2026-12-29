@@ -4,6 +4,7 @@ import https from 'node:https'
 import tls from 'node:tls'
 import test from 'node:test'
 import {
+  createHttpIngressServer,
   createStableIngressServer,
   readAndValidateTls,
   validateDeploymentConfig,
@@ -190,4 +191,54 @@ test('relays WebSocket upgrade bytes and headers without rewriting Host', async 
   assert.equal(upgradeHeaders.cookie, 'dsh-remote-abc=value')
   socket.write('ping-frame')
   await readUntil('ping-frame')
+})
+
+test('LAN HTTP ingress keeps Host and Origin and removes Secure from cookies', async t => {
+  let seen
+  const upstream = http.createServer((req, res) => {
+    seen = { headers: req.headers, url: req.url }
+    res.writeHead(200, {
+      'content-type': 'text/plain',
+      'set-cookie': [
+        'dsh-remote-lan=v2.signed.value; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict; Secure',
+        'dsh-other=v1.value; Path=/; SameSite=Strict',
+      ],
+    })
+    res.end('lan-ok')
+  })
+  const upstreamAddress = await listen(upstream)
+  const relay = createHttpIngressServer({ webServer: { host: '127.0.0.1', port: upstreamAddress.port } })
+  await relay.listen('127.0.0.1', 0)
+  t.after(async () => {
+    await relay.close()
+    await close(upstream)
+  })
+
+  const result = await new Promise((resolve, reject) => {
+    const req = http.request({
+      host: '127.0.0.1',
+      port: relay.address.port,
+      path: '/api/session',
+      headers: {
+        host: `192.168.1.50:${relay.address.port}`,
+        origin: `http://192.168.1.50:${relay.address.port}`,
+      },
+    }, res => {
+      const chunks = []
+      res.on('data', chunk => chunks.push(chunk))
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString() }))
+    })
+    req.on('error', reject)
+    req.end()
+  })
+
+  assert.equal(seen.url, '/api/session')
+  assert.equal(seen.headers.host, `192.168.1.50:${relay.address.port}`)
+  assert.equal(seen.headers.origin, `http://192.168.1.50:${relay.address.port}`)
+  assert.equal(result.status, 200)
+  assert.equal(result.body, 'lan-ok')
+  assert.deepEqual(result.headers['set-cookie'], [
+    'dsh-remote-lan=v2.signed.value; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict',
+    'dsh-other=v1.value; Path=/; SameSite=Strict',
+  ])
 })
