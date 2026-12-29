@@ -17,7 +17,7 @@ instead of opening a public issue.
 Include:
 
 - the plugin version and DSH Desktop version;
-- the affected component (fixed HTTPS ingress, settings RPC, client panel);
+- the affected component (fixed HTTPS ingress, optional LAN HTTP ingress, settings RPC, client panel);
 - reproduction steps and expected impact;
 - any suggested fix, if you have one.
 
@@ -33,5 +33,8 @@ project. This policy covers the code in this repository.
   host and can read files, execute commands, and approve other devices.
 - The plugin does not issue certificates or create tunnels. TLS, DNS, firewalls,
   and external exposure are the operator's responsibility.
+- The optional LAN HTTP entry is unencrypted. Pairing codes and session cookies
+  travel in plaintext on the local network; enable it only on trusted LANs and
+  never expose it to the public internet.
 - Paired devices are full owners. Hiding the advanced forms in the desktop UI
   is a convenience, not an additional privilege boundary.

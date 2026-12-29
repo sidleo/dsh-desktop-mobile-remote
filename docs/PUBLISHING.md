@@ -4,7 +4,7 @@
 
 - npm 包名：`dsh-desktop-mobile-remote`
 - GitHub 仓库：`sidleo/dsh-desktop-mobile-remote`
-- 当前版本：`0.2.0`
+- 当前版本：`0.2.1`
 - 许可证：MIT
 
 ## 0. 发布前检查

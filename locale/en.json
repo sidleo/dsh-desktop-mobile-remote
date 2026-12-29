@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Desktop mobile remote",
-    "description": "Brings DSH's official remote connection into the Desktop window: QR and pairing login, device management, a fixed HTTPS mobile entry, and validated forms for remote-connection and deployment settings.",
+    "description": "Brings DSH's official remote connection into the Desktop window: QR and pairing login, device management, a fixed HTTPS mobile entry with optional LAN HTTP access and LAN-only mode, and validated forms for remote-connection and deployment settings.",
     "detail": "docs/DETAIL.md"
   }
 }
