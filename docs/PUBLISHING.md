@@ -4,7 +4,7 @@
 
 - npm 包名：`dsh-desktop-mobile-remote`
 - GitHub 仓库：`sidleo/dsh-desktop-mobile-remote`
-- 当前版本：`0.2.1`
+- 当前版本：`0.2.2`
 - 许可证：MIT
 
 ## 0. 发布前检查
@@ -81,9 +81,9 @@ npm view dsh-desktop-mobile-remote version dist-tags.latest time --prefer-online
 标签必须与 `package.json` 的版本严格一致，使用 annotated tag：
 
 ```sh
-git tag -a v0.2.1 -m "v0.2.1 · official remote connection on DSH Desktop"
-git push origin v0.2.1
-gh release create v0.2.1 --title "v0.2.1 · Official remote connection on DSH Desktop" --notes-file /tmp/dmr-release-notes.md
+git tag -a v0.2.2 -m "v0.2.2 · official remote connection on DSH Desktop"
+git push origin v0.2.2
+gh release create v0.2.2 --title "v0.2.2 · Official remote connection on DSH Desktop" --notes-file /tmp/dmr-release-notes.md
 ```
 
 Release notes 建议包含：一句话功能、安装命令、必须自备 TLS 与原始 TCP 隧道、已验证的 DSH 版本、未验证平台、MIT 许可、非 DeepSeek 官方声明。不要写真实域名、证书路径或 token。
@@ -92,7 +92,7 @@ Release notes 建议包含：一句话功能、安装命令、必须自备 TLS �
 
 ```sh
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" \
-  plugin --profile desktop add dsh-desktop-mobile-remote@0.2.1
+  plugin --profile desktop add dsh-desktop-mobile-remote@0.2.2
 ```
 
 ## 4. 第三方插件源与收录方式
@@ -146,11 +146,11 @@ description:
 ```json
 {
   "name": "dsh-desktop-mobile-remote",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "title": { "zh": "桌面手机连接", "en": "DSH Desktop Mobile Remote" },
   "summary": {
-    "zh": "为 DSH Desktop 补齐官方远程连接设置页（扫码登录、配对审批、设备管理）和固定 HTTPS 手机入口，并提供远程连接与部署参数的校验表单；复用官方鉴权，不另起 dsh web。公网固定入口需自备 TLS 证书和原始 TCP 隧道，另可选局域网 HTTP 入口或仅局域网模式（无需证书）。",
-    "en": "Brings DSH's official remote-connection panel to DSH Desktop (QR login, pairing approval, device management), a fixed HTTPS mobile entry, and validated forms for remote-connection and deployment settings. Reuses official auth and starts no second dsh web; the fixed public entry requires your own TLS certificate and raw-TCP tunnel, with an optional LAN HTTP entry or certificate-free LAN-only mode."
+    "zh": "为 DSH Desktop 补齐官方远程连接设置页（扫码登录、配对审批、设备管理）和固定 HTTPS 手机入口，并提供远程连接与部署参数的校验表单；复用官方鉴权，不另起 dsh web。公网固定入口需自备 TLS 证书和原始 TCP 隧道，另可选明文局域网 HTTP 入口或仅局域网模式（无需证书）。",
+    "en": "Brings DSH's official remote-connection panel to DSH Desktop (QR login, pairing approval, device management), a fixed HTTPS mobile entry, and validated forms for remote-connection and deployment settings. Reuses official auth and starts no second dsh web; the fixed public entry requires your own TLS certificate and raw-TCP tunnel, with an optional plaintext LAN HTTP entry or certificate-free LAN-only mode."
   },
   "category": "communication",
   "tags": ["remote", "desktop"],
@@ -169,11 +169,11 @@ description:
   "name": "桌面手机连接",
   "nameEn": "DSH Desktop Mobile Remote",
   "author": "sidleo",
-  "description": "为 DSH Desktop 补齐官方远程连接设置页（扫码登录、配对审批、设备管理）和固定 HTTPS 手机入口，并提供远程连接与部署参数的可视化表单；复用官方鉴权，公网固定入口需自备 TLS 证书与原始 TCP 隧道，另可选局域网 HTTP 入口或仅局域网模式（无需证书，仅适合可信局域网）。",
-  "descriptionEn": "Brings DSH's official remote-connection panel to DSH Desktop (QR login, pairing approval, device management), a fixed HTTPS mobile entry, and validated forms for remote-connection and deployment settings. Reuses official auth; the fixed public entry requires your own TLS certificate and raw-TCP tunnel, with an optional LAN HTTP entry or certificate-free LAN-only mode for trusted networks.",
+  "description": "为 DSH Desktop 补齐官方远程连接设置页（扫码登录、配对审批、设备管理）和固定 HTTPS 手机入口，并提供远程连接与部署参数的可视化表单；复用官方鉴权，公网固定入口需自备 TLS 证书与原始 TCP 隧道，另可选明文局域网 HTTP 入口或仅局域网模式（无需证书，仅适合可信局域网）。",
+  "descriptionEn": "Brings DSH's official remote-connection panel to DSH Desktop (QR login, pairing approval, device management), a fixed HTTPS mobile entry, and validated forms for remote-connection and deployment settings. Reuses official auth; the fixed public entry requires your own TLS certificate and raw-TCP tunnel, with an optional plaintext LAN HTTP entry or certificate-free LAN-only mode for trusted networks.",
   "repo": "https://github.com/sidleo/dsh-desktop-mobile-remote",
   "npm": "dsh-desktop-mobile-remote",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "category": "integration",
   "subcategory": "remote"
 }
@@ -185,7 +185,7 @@ description:
 - 简短说明：
 
 ```text
-为 DSH Desktop 补齐官方远程连接设置页（二维码登录、一次性登录链接、配对审批、设备管理）和固定 HTTPS 手机入口，并提供官方远程连接与部署参数的校验表单；复用官方 remoteConnection/deviceHub，不新增独立密码，也不另起 dsh web。公网固定入口需自备覆盖域名的 TLS 证书和透传 TLS 的原始 TCP 隧道；另可选局域网 HTTP 入口或仅局域网模式（无需证书，仅适合可信局域网）。DSH Desktop >=0.4.0-alpha.1，当前在 0.4.0-rc.1 验证，MIT 许可。截图与使用前提见 README。
+为 DSH Desktop 补齐官方远程连接设置页（二维码登录、一次性登录链接、配对审批、设备管理）和固定 HTTPS 手机入口，并提供官方远程连接与部署参数的校验表单；复用官方 remoteConnection/deviceHub，不新增独立密码，也不另起 dsh web。公网固定入口需自备覆盖域名的 TLS 证书和透传 TLS 的原始 TCP 隧道；另可选明文局域网 HTTP 入口或仅局域网模式（无需证书，仅适合可信局域网）。DSH Desktop >=0.4.0-alpha.1，当前在 0.4.0-rc.1 验证，MIT 许可。截图与使用前提见 README。
 ```
 
 ### DSH Plugin Hub 提交说明
