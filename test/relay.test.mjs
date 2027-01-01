@@ -49,6 +49,7 @@ function proxyRequest(port, { method = 'GET', path = '/', headers = {}, body } =
       const chunks = []
       res.on('data', chunk => chunks.push(chunk))
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString() }))
+      res.on('error', reject)
     })
     req.on('error', reject)
     if (body !== undefined) req.write(body)
@@ -191,6 +192,34 @@ test('relays WebSocket upgrade bytes and headers without rewriting Host', async 
   assert.equal(upgradeHeaders.cookie, 'dsh-remote-abc=value')
   socket.write('ping-frame')
   await readUntil('ping-frame')
+})
+
+test('keeps a rejected upgrade response valid when upstream uses chunked framing', { timeout: 5000 }, async t => {
+  const { relay } = await makeRelay(t, (_req, res) => res.end('unused'), (req, socket) => {
+    socket.on('error', () => {})
+    socket.write([
+      'HTTP/1.1 403 Forbidden',
+      'Content-Type: text/plain',
+      'Transfer-Encoding: chunked',
+      'Connection: close',
+      '', '',
+    ].join('\r\n'))
+    socket.write('6\r\ndenied\r\n0\r\n\r\n')
+    socket.end()
+  })
+  const result = await proxyRequest(relay.address.port, {
+    path: '/api/remote.mux',
+    headers: {
+      connection: 'Upgrade',
+      upgrade: 'websocket',
+      'sec-websocket-version': '13',
+      'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==',
+    },
+  })
+  assert.equal(result.status, 403)
+  assert.equal(result.headers['transfer-encoding'], undefined)
+  assert.equal(result.headers.connection, 'close')
+  assert.equal(result.body, 'denied')
 })
 
 test('LAN HTTP ingress keeps Host and Origin and removes Secure from cookies', async t => {
