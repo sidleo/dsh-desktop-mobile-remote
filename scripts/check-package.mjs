@@ -14,7 +14,7 @@ for (const file of [
   'client/app.js', 'client/official-locales.json', 'client/extra-locales.json', 'client/config-locales.json',
   'locale/zh.json', 'locale/en.json', 'icon.svg', 'docs/DETAIL.md', 'docs/DETAIL.zh.md',
   'deploy/README.md', 'deploy/README.zh-CN.md', 'deploy/cordis.example.yml',
-  'README.md', 'README.zh-CN.md', 'LICENSE',
+  'README.md', 'README.zh-CN.md', 'SECURITY.md', 'LICENSE',
   'vendor/qrcode.js', 'vendor/qrcode-LICENSE.txt',
   'vendor/dsh-client-remote-connection-LICENSE.txt',
 ]) {
@@ -28,7 +28,7 @@ assert.equal(pkg.publishConfig.access, 'public')
 assert.ok(pkg.repository.url.includes(pkg.name), 'repository metadata points at the published repository')
 // Keep the npm package limited to runtime and user-facing documentation files.
 assert.deepEqual([...pkg.files].sort(), [
-  'README.md', 'README.zh-CN.md', 'client', 'client.js', 'cordis.patch.yml',
+  'README.md', 'README.zh-CN.md', 'SECURITY.md', 'client', 'client.js', 'cordis.patch.yml',
   'deploy/README.md', 'deploy/README.zh-CN.md', 'deploy/cordis.example.yml',
   'docs/DETAIL.md', 'docs/DETAIL.zh.md', 'icon.svg', 'index.js', 'lib', 'locale',
   'vendor',

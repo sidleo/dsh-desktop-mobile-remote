@@ -173,7 +173,7 @@ dsh-desktop-mobile-remote
 
 ## 参与贡献
 
-修改 Host、客户端、词条或打包配置前请阅读 [AGENTS.md](AGENTS.md)；维护者的发布与插件源收录步骤见 [docs/PUBLISHING.md](docs/PUBLISHING.md)。不要把真实域名、profile、证书、Token 或个人截图提交到仓库；示例统一使用 `phone.example.com` 和临时测试证书。提交时请补充测试并写清验证时使用的 DSH 版本。
+修改 Host、客户端、词条或打包配置前请阅读 [AGENTS.md](https://github.com/sidleo/dsh-desktop-mobile-remote/blob/main/AGENTS.md)；维护者的发布与插件源收录步骤见 [docs/PUBLISHING.md](https://github.com/sidleo/dsh-desktop-mobile-remote/blob/main/docs/PUBLISHING.md)。不要把真实域名、profile、证书、Token 或个人截图提交到仓库；示例统一使用 `phone.example.com` 和临时测试证书。提交时请补充测试并写清验证时使用的 DSH 版本。
 
 ### 收录声明
 

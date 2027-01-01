@@ -173,7 +173,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) before changing the Host, client, locales, or packaging. Maintainer release and directory-listing steps are in [docs/PUBLISHING.md](docs/PUBLISHING.md). Never commit real domains, profiles, certificates, tokens, or personal screenshots; use the synthetic `phone.example.com` examples and temporary test fixtures. Please include tests and describe the DSH version you verified.
+Read [AGENTS.md](https://github.com/sidleo/dsh-desktop-mobile-remote/blob/main/AGENTS.md) before changing the Host, client, locales, or packaging. Maintainer release and directory-listing steps are in [docs/PUBLISHING.md](https://github.com/sidleo/dsh-desktop-mobile-remote/blob/main/docs/PUBLISHING.md). Never commit real domains, profiles, certificates, tokens, or personal screenshots; use the synthetic `phone.example.com` examples and temporary test fixtures. Please include tests and describe the DSH version you verified.
 
 Listing authorization:
 
